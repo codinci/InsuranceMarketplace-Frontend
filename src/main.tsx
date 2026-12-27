@@ -16,6 +16,7 @@ import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/fraunces'
 import { login, register, logout, subscribe, type User } from './auth'
 import './style.css'
+import Dashboard from './Dashboard'
 
 function App() {
   const [join, setJoin] = useState(false)
@@ -44,7 +45,13 @@ function App() {
   )
   useEffect(() => {
     document.title =
-      (user ? 'Account' : join ? 'Create account' : 'Sign in') + ' | Miale'
+      (user?.roles.includes('CUSTOMER')
+        ? 'Dashboard'
+        : user
+          ? 'Account'
+          : join
+            ? 'Create account'
+            : 'Sign in') + ' | Miale'
     heading.current?.focus({ preventScroll: true })
   }, [user, join])
   function open(topic: string) {
@@ -83,6 +90,17 @@ function App() {
     } finally {
       wait(false)
     }
+  }
+  if (user?.roles.includes('CUSTOMER')) {
+    return (
+      <Dashboard
+        user={user}
+        onLogout={() => {
+          ending.current = true
+          void logout()
+        }}
+      />
+    )
   }
   return (
     <main>
@@ -252,8 +270,9 @@ function App() {
               case-sensitive. Use the eye icon to check what you typed.
             </p>
             <p>
-              If you’ve tried several times, wait a few minutes before signing
-              in again. Password resets aren’t available in this demo.
+              If you’ve tried several times, wait a few minutes before
+              signing in again. Password resets aren’t available in this
+              demo.
             </p>
           </>
         ) : (
@@ -263,9 +282,9 @@ function App() {
               fictional details and a unique test password.
             </p>
             <p>
-              Your session stays in this tab’s memory. Refreshing or closing the
-              page signs you out here. Use Sign out to end the session on the
-              server.
+              Your session stays in this tab’s memory. Refreshing or closing
+              the page signs you out here. Use Sign out to end the session on
+              the server.
             </p>
           </>
         )}

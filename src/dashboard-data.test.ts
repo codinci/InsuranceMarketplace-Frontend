@@ -1,0 +1,214 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  copayText,
+  coverLine,
+  coverProgress,
+  createApi,
+  formatDate,
+  headline,
+  limitText,
+  money,
+  parseRoute,
+  PAYMENT_LOOKUPS,
+  paymentLabel,
+  phaseOf,
+  planName,
+  sortPolicies,
+  today,
+  type Payment,
+  type PolicyDetail,
+  type PolicySummary,
+} from './dashboard-data'
+
+const DAY = '2026-06-15'
+const policy = (over: Partial<PolicySummary> = {}): PolicySummary => ({
+  id: 'p1',
+  policyNumber: 'POL-ACACIA-2026-000001',
+  status: 'ACTIVE',
+  insurerCode: 'ACACIA',
+  planCode: 'PREMIER',
+  startDate: '2026-01-01',
+  endDate: '2026-12-31',
+  annualPremium: 25000,
+  currency: 'KES',
+  ...over,
+})
+const page = (content: unknown[], totalPages = 1) => ({ content, totalPages })
+
+/** Answers by path, and records what was asked for. */
+function server(routes: Record<string, unknown>) {
+  return vi.fn(async (path: string) => {
+    const reply = path in routes ? routes[path] : 404
+    if (reply instanceof Error) throw reply
+    if (typeof reply === 'number') return new Response('{"detail":"INTERNAL"}', { status: reply })
+    return new Response(JSON.stringify(reply))
+  })
+}
+const POLICIES = '/api/v1/policies?page=0&size=100'
+const CLAIMS = '/api/v1/claims?page=0&size=100'
+
+describe('client', () => {
+  it('reads every page and caches the result until cleared', async () => {
+    const fetcher = server({
+      [POLICIES]: page([policy()], 2),
+      '/api/v1/policies?page=1&size=100': page([policy({ id: 'p2' })], 2),
+    })
+    const api = createApi(fetcher)
+    expect((await api.policies()).map((item) => item.id)).toEqual(['p1', 'p2'])
+    await api.policies()
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    api.clear()
+    await api.policies()
+    expect(fetcher).toHaveBeenCalledTimes(4)
+  })
+
+  it('does not cache failures, so a retry can succeed', async () => {
+    const routes: Record<string, unknown> = { [POLICIES]: 503 }
+    const api = createApi(server(routes))
+    await expect(api.policies()).rejects.toThrow('unavailable')
+    routes[POLICIES] = page([policy()])
+    await expect(api.policies()).resolves.toHaveLength(1)
+  })
+
+  it.each([
+    [new Error('socket secret'), 'could not reach the service'],
+    [404, 'could not find this on your account'],
+    [429, 'Too many requests'],
+    [{ unexpected: true }, 'unavailable'],
+  ])('reports %s in our own words', async (reply, text) => {
+    const error = await createApi(server({ [POLICIES]: reply }))
+      .policies()
+      .catch((cause: Error) => cause)
+    expect((error as Error).message).toContain(text)
+    expect((error as Error).message).not.toMatch(/secret|INTERNAL/)
+  })
+
+  it('collects premiums by policy and payouts by claim, newest first', async () => {
+    const fetcher = server({
+      [POLICIES]: page([policy()]),
+      [CLAIMS]: page([
+        { id: 'c1', status: 'PAID' },
+        { id: 'c2', status: 'SUBMITTED' },
+      ]),
+      '/api/v1/payments?referenceId=p1': [{ id: 'premium', createdAt: '2026-01-01T08:00:00Z' }],
+      '/api/v1/payments?referenceId=c1': [{ id: 'payout', createdAt: '2026-04-01T08:00:00Z' }],
+    })
+    const result = await createApi(fetcher).payments()
+    expect(result.items.map((item) => item.id)).toEqual(['payout', 'premium'])
+    expect(result.partial).toBe(false)
+    expect(fetcher).not.toHaveBeenCalledWith('/api/v1/payments?referenceId=c2')
+  })
+
+  it('stays under the gateway limit and says when payments are left out', async () => {
+    const many = Array.from({ length: PAYMENT_LOOKUPS + 1 }, (_, i) => policy({ id: `p${i}` }))
+    const fetcher = server({
+      [POLICIES]: page(many),
+      [CLAIMS]: page([]),
+      ...Object.fromEntries(many.map((item) => [`/api/v1/payments?referenceId=${item.id}`, []])),
+    })
+    expect((await createApi(fetcher).payments()).partial).toBe(true)
+    expect(fetcher).toHaveBeenCalledTimes(PAYMENT_LOOKUPS + 2)
+  })
+
+  it('treats a missing profile as empty, but not a failure', async () => {
+    await expect(createApi(server({})).profile()).resolves.toBeNull()
+    await expect(createApi(server({ '/api/v1/me/profile': 500 })).profile()).rejects.toThrow()
+  })
+
+  it('refuses a document link that is not http', async () => {
+    const path = '/api/v1/claims/c1/documents/d1/download-url'
+    const open = (url: string) => createApi(server({ [path]: { url } })).documentUrl('c1', 'd1')
+    await expect(open('javascript:alert(1)')).rejects.toThrow()
+    await expect(open('https://files.example.com/d1')).resolves.toBe('https://files.example.com/d1')
+  })
+})
+
+describe('policy phases', () => {
+  it.each([
+    [{}, 'active'],
+    [{ endDate: DAY }, 'active'],
+    [{ startDate: DAY }, 'active'],
+    [{ startDate: '2026-06-16' }, 'upcoming'],
+    [{ endDate: '2026-06-14' }, 'ended'],
+    [{ status: 'EXPIRED' }, 'ended'],
+    [{ status: 'PENDING_PAYMENT' }, 'pending'],
+    [{ status: 'CANCELLED' }, 'cancelled'],
+    [{ status: 'SOMETHING_NEW' }, 'unknown'],
+  ])('%o is %s', (over, phase) => expect(phaseOf(policy(over), DAY)).toBe(phase))
+
+  it('puts cover in force first, then the next to start', () => {
+    const sorted = sortPolicies(
+      [
+        policy({ id: 'old', status: 'EXPIRED' }),
+        policy({ id: 'later', startDate: '2026-09-01' }),
+        policy({ id: 'soon', startDate: '2026-07-01' }),
+        policy({ id: 'now' }),
+      ],
+      DAY,
+    )
+    expect(sorted.map((item) => item.id)).toEqual(['now', 'soon', 'later', 'old'])
+  })
+
+  it('counts the end date as a covered day', () => {
+    expect(coverProgress(policy(), '2026-01-01')).toEqual({ total: 365, day: 1, remaining: 364, fraction: 0 })
+    expect(coverProgress(policy(), '2026-12-31')).toMatchObject({ day: 365, remaining: 0 })
+    expect(coverProgress(policy(), '2025-12-01')).toMatchObject({ day: 0, fraction: 0 })
+    expect(coverProgress(policy(), '2027-03-01')).toMatchObject({ day: 365, remaining: 0, fraction: 1 })
+  })
+
+  it('explains cover that continues after a cancellation', () => {
+    const line = (over: Partial<PolicyDetail>) =>
+      coverLine(policy({ status: 'CANCELLED' }), DAY, over as PolicyDetail)
+    expect(line({ cancelEffectiveDate: '2026-07-01' })).toBe('Cancelled. Members stay covered until 30 Jun 2026')
+    expect(line({ cancelEffectiveDate: DAY })).toContain('Cover stopped on 15 Jun 2026')
+    expect(line({ cancelReason: 'UNPAID' })).toContain('not paid')
+    expect(line({})).toBe('This policy was cancelled')
+  })
+
+  it('opens with the state of the most relevant policy', () => {
+    const title = (...policies: PolicySummary[]) => headline('Amina', policies, DAY).title
+    expect(title()).toContain('Welcome')
+    expect(title(policy({ status: 'EXPIRED' }), policy())).toContain('covered')
+    expect(headline('Amina', [policy({ startDate: '2026-08-01' })], DAY).text).toContain('1 Aug 2026')
+    expect(title(policy({ status: 'PENDING_PAYMENT' }))).toContain('Almost')
+    expect(title(policy({ status: 'EXPIRED' }))).not.toContain('covered')
+  })
+})
+
+describe('words', () => {
+  it('uses the Nairobi date, not the browser date', () => {
+    expect(today(new Date('2026-06-14T21:30:00Z'))).toBe('2026-06-15')
+    expect(formatDate('2026-06-14T21:30:00Z')).toBe('15 Jun 2026')
+    expect(formatDate('2026-06-14')).toBe('14 Jun 2026')
+    expect(formatDate(null)).toBe('Not set')
+  })
+
+  it('writes money, limits and co-payments', () => {
+    expect(money(12345)).toBe('KES\u00a012,345')
+    expect(money(12345.5)).toBe('KES\u00a012,345.50')
+    expect(money(0)).toBe('KES\u00a00')
+    const limit = { amount: 50000, period: 'PER_YEAR', scope: 'PER_MEMBER', maxPerVisit: 3000, maxCount: null }
+    expect(limitText(limit, 'KES')).toBe('KES\u00a050,000 a year for each member, up to KES\u00a03,000 a visit')
+    expect(limitText(null, 'KES')).toBe('')
+    expect(copayText({ type: 'PERCENT', value: 0.1 }, 'KES')).toBe('You pay 10%')
+  })
+
+  it('separates money owed from money coming in', () => {
+    const text = (referenceType: string) => paymentLabel({ status: 'PENDING', referenceType } as Payment).text
+    expect(text('POLICY')).toBe('Due')
+    expect(text('CLAIM')).toBe('Processing')
+    expect(text('REFUND')).toBe('Processing')
+  })
+
+  it('names a plan that is no longer on sale from its codes', () => {
+    expect(planName(policy(), { insurers: [], plans: [] })).toBe('Acacia Premier')
+  })
+})
+
+it('parses routes and falls back safely', () => {
+  expect(parseRoute('')).toEqual({ section: 'overview' })
+  expect(parseRoute('#/claims/c1')).toEqual({ section: 'claims', id: 'c1' })
+  expect(parseRoute('#/payments/x')).toEqual({ section: 'payments' })
+  expect(parseRoute('#/claims/%')).toEqual({ section: 'claims' })
+  expect(parseRoute('#/nonsense')).toEqual({ section: 'overview' })
+})

@@ -355,3 +355,65 @@ describe('logout and subscribe', () => {
     }
   })
 })
+
+describe('authenticated dashboard requests', () => {
+  const path = '/api/v1/policies'
+  it('cannot send a bearer token outside the local API', async () => {
+    await signIn()
+    for (const target of [
+      'https://example.com/api/v1/policies',
+      '//example.com/',
+      '/api/v1/../../internal/test',
+    ]) {
+      await expect(auth.authFetch(target)).rejects.toThrow()
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('uses the rotated access token and refuses redirects', async () => {
+    await signIn()
+    replies['/refresh'] = [tokens(2)]
+    await vi.advanceTimersByTimeAsync(REFRESH_AT)
+    replies[path] = [json(200, {})]
+    await auth.authFetch(path)
+    const init = fetchMock.mock.calls.at(-1)![1]
+    expect(new Headers(init.headers).get('authorization')).toBe(
+      'Bearer access-2',
+    )
+    expect(init).toMatchObject({
+      mode: 'same-origin',
+      redirect: 'error',
+      cache: 'no-store',
+    })
+  })
+
+  it('ends an expired session and stops further requests', async () => {
+    const { listener, unsubscribe } = await signIn()
+    replies[path] = [problem(401, 'EXPIRED')]
+    expect((await auth.authFetch(path)).status).toBe(401)
+    expect(listener).toHaveBeenCalledWith(null)
+    await expect(auth.authFetch(path)).rejects.toThrow()
+    unsubscribe()
+  })
+
+  it('discards a response from an account that has signed out', async () => {
+    await signIn()
+    const pending = deferred()
+    replies[path] = [pending.promise]
+    const result = auth.authFetch(path)
+    await auth.logout()
+    pending.resolve(json(200, {}))
+    await expect(result).rejects.toThrow()
+  })
+
+  it('retries a stale GET when the access token rotated during the request', async () => {
+    await signIn()
+    const pending = deferred()
+    replies[path] = [pending.promise, json(200, {})]
+    replies['/refresh'] = [tokens(2)]
+    const result = auth.authFetch(path)
+    await vi.advanceTimersByTimeAsync(REFRESH_AT)
+    pending.resolve(problem(401, 'EXPIRED'))
+    expect((await result).status).toBe(200)
+  })
+})

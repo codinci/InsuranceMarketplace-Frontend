@@ -24,7 +24,11 @@ export type RegisterInput = {
 }
 
 type Tokens = { accessToken: string; refreshToken: string; expiresIn: number }
-type Session = { refreshToken: string; timer?: ReturnType<typeof setTimeout> }
+type Session = {
+  accessToken: string
+  refreshToken: string
+  timer?: ReturnType<typeof setTimeout>
+}
 type Listener = (user: User | null) => void
 type Problem = { code: string; fields: string[] }
 
@@ -110,7 +114,10 @@ export async function login(email: string, password: string): Promise<User> {
     clearTimeout(previous.timer)
     void revoke(previous.refreshToken)
   }
-  session = { refreshToken: tokens.refreshToken }
+  session = {
+    accessToken: tokens.accessToken,
+    refreshToken: tokens.refreshToken,
+  }
   scheduleRefresh(session, tokens.expiresIn)
   emit(user)
   return user
@@ -192,6 +199,7 @@ async function refresh(target: Session, attempt: number): Promise<void> {
       void revoke(tokens.refreshToken)
       return
     }
+    target.accessToken = tokens.accessToken
     target.refreshToken = tokens.refreshToken
     scheduleRefresh(target, tokens.expiresIn)
   } catch (error) {
@@ -356,4 +364,56 @@ function parseUser(body: unknown): User {
     roles: [...body.roles],
     insurerId: typeof body.insurerId === 'string' ? body.insurerId : null,
   }
+}
+
+/** Only send a session's credentials to local API routes. Never replay writes. */
+export async function authFetch(
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  const current = session
+  if (!current) throw new AuthError('Please sign in again.', 401)
+  const root = 'https://miale.invalid'
+  const url = new URL(path, root)
+  if (
+    !path.startsWith('/api/v1/') ||
+    url.origin !== root ||
+    !url.pathname.startsWith('/api/v1/')
+  ) {
+    throw new TypeError('Expected a local API path.')
+  }
+  const send = async (token: string) => {
+    const headers = new Headers(init.headers)
+    headers.set('Authorization', 'Bearer ' + token)
+    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    const response = await fetch(path, {
+      ...init,
+      headers,
+      mode: 'same-origin',
+      redirect: 'error',
+      cache: 'no-store',
+      signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
+    })
+    if (current !== session) throw new AuthError(SUPERSEDED)
+    return response
+  }
+  let token = current.accessToken
+  let response = await send(token)
+  if (
+    response.status === 401 &&
+    token !== current.accessToken &&
+    (init.method ?? 'GET').toUpperCase() === 'GET'
+  ) {
+    token = current.accessToken
+    response = await send(token)
+  }
+  if (
+    response.status === 401 &&
+    current === session &&
+    token === current.accessToken
+  ) {
+    endSession(current)
+    void revoke(current.refreshToken)
+  }
+  return response
 }
