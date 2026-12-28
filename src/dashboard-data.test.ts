@@ -10,10 +10,8 @@ import {
   headline,
   limitText,
   money,
-  OVERVIEW_LOOKUPS,
   premiumState,
   parseRoute,
-  PAYMENT_LOOKUPS,
   paymentLabel,
   phaseOf,
   planName,
@@ -50,6 +48,8 @@ function server(routes: Record<string, unknown>) {
 }
 const POLICIES = '/api/v1/policies?page=0&size=100'
 const CLAIMS = '/api/v1/claims?page=0&size=100'
+const PAYMENTS = '/api/v1/payments/mine?page=0&size=100'
+const OLDER_PAYMENTS = '/api/v1/payments/mine?page=1&size=100'
 
 describe('client', () => {
   it('reads every page and caches the result until cleared', async () => {
@@ -87,79 +87,62 @@ describe('client', () => {
     expect((error as Error).message).not.toMatch(/secret|INTERNAL/)
   })
 
-  it('collects premiums by policy and payouts by claim, newest first', async () => {
-    const fetcher = server({
-      [POLICIES]: page([policy()]),
-      [CLAIMS]: page([
-        { id: 'c1', status: 'PAID' },
-        { id: 'c2', status: 'SUBMITTED' },
-      ]),
-      '/api/v1/payments?referenceId=p1': [{ id: 'premium', createdAt: '2026-01-01T08:00:00Z' }],
-      '/api/v1/payments?referenceId=c1': [{ id: 'payout', createdAt: '2026-04-01T08:00:00Z' }],
-    })
+  it('reads the whole payment history with one request, in the order the server gives', async () => {
+    const fetcher = server({ [PAYMENTS]: page([{ id: 'refund' }, { id: 'payout' }, { id: 'premium' }]) })
     const result = await createApi(fetcher).payments()
-    expect(result.items.map((item) => item.id)).toEqual(['payout', 'premium'])
+    expect(result.items.map((item) => item.id)).toEqual(['refund', 'payout', 'premium'])
     expect(result.partial).toBe(false)
-    expect(fetcher).not.toHaveBeenCalledWith('/api/v1/payments?referenceId=c2')
+    expect(fetcher.mock.calls).toEqual([[PAYMENTS]])
   })
 
-  it('stays under the gateway limit and says when payments are left out', async () => {
-    const many = Array.from({ length: PAYMENT_LOOKUPS + 1 }, (_, i) => policy({ id: `p${i}` }))
+  it('says when older payments exist, and reads only the next page to show more', async () => {
     const fetcher = server({
-      [POLICIES]: page(many),
-      [CLAIMS]: page([]),
-      ...Object.fromEntries(many.map((item) => [`/api/v1/payments?referenceId=${item.id}`, []])),
+      [PAYMENTS]: page([{ id: 'y3' }, { id: 'y2' }], 2),
+      // A payment made in between moved y2 to the next page.
+      [OLDER_PAYMENTS]: page([{ id: 'y2' }, { id: 'y1' }], 2),
     })
     const api = createApi(fetcher)
-    expect((await api.payments()).partial).toBe(true)
-    expect(fetcher).toHaveBeenCalledTimes(PAYMENT_LOOKUPS + 2)
-    expect((await api.payments(2 * PAYMENT_LOOKUPS)).partial).toBe(false)
-    expect(fetcher).toHaveBeenCalledTimes(PAYMENT_LOOKUPS + 3)
+    expect(await api.payments()).toMatchObject({ partial: true, items: [{ id: 'y3' }, { id: 'y2' }] })
+    fetcher.mockClear()
+    const more = await api.payments(2)
+    expect(more.items.map((item) => item.id)).toEqual(['y3', 'y2', 'y1'])
+    expect(more.partial).toBe(false)
+    expect(fetcher.mock.calls).toEqual([[OLDER_PAYMENTS]])
+    // Asking for more pages than there are stops at the last one.
+    await expect(api.payments(9)).resolves.toMatchObject({ partial: false })
+    expect(fetcher).toHaveBeenCalledTimes(1)
   })
 
-  it('looks up only a few payments for the overview, and never leaves out one that is owed', async () => {
-    const paid = Array.from({ length: OVERVIEW_LOOKUPS + 3 }, (_, i) => policy({ id: `p${i}` }))
-    const many = [...paid, policy({ id: 'owed', status: 'PENDING_PAYMENT' })]
-    const fetcher = server({
-      [POLICIES]: page(many),
-      [CLAIMS]: page([]),
-      ...Object.fromEntries(many.map((item) => [`/api/v1/payments?referenceId=${item.id}`, []])),
-    })
-    await createApi(fetcher).payments(OVERVIEW_LOOKUPS)
-    expect(fetcher).toHaveBeenCalledTimes(OVERVIEW_LOOKUPS + 2)
-    expect(fetcher).toHaveBeenCalledWith('/api/v1/payments?referenceId=owed')
+  it('treats an empty history as complete and a malformed one as a failure', async () => {
+    await expect(createApi(server({ [PAYMENTS]: page([], 0) })).payments()).resolves.toEqual({ items: [], partial: false })
+    const routes: Record<string, unknown> = { [PAYMENTS]: [] }
+    const api = createApi(server(routes))
+    await expect(api.payments()).rejects.toThrow('unavailable')
+    routes[PAYMENTS] = page([{ id: 'y1' }])
+    await expect(api.payments()).resolves.toMatchObject({ items: [{ id: 'y1' }] })
   })
 
-  it('never calls a premium owed when its payment was not looked up', async () => {
-    const pending = Array.from({ length: OVERVIEW_LOOKUPS + 1 }, (_, i) => policy({ id: `p${i}`, status: 'PENDING_PAYMENT' }))
-    const paid = (referenceId: string) => ({
-      id: `y-${referenceId}`,
-      status: 'SUCCEEDED',
-      referenceType: 'POLICY',
-      referenceId,
-      createdAt: '2026-06-01T08:00:00Z',
-    })
-    const fetcher = server({
-      [POLICIES]: page(pending),
-      [CLAIMS]: page([]),
-      ...Object.fromEntries(pending.map((item) => [`/api/v1/payments?referenceId=${item.id}`, [paid(item.id)]])),
-    })
-    const api = createApi(fetcher)
-    const states = async (limit?: number) => {
-      const payments = await api.payments(limit)
-      return pending.map((item) => premiumState(payments, item.id)).sort()
-    }
-    expect(await states(OVERVIEW_LOOKUPS)).toEqual([...Array(OVERVIEW_LOOKUPS).fill('received'), 'unknown'])
-    expect(await states()).toEqual(Array(OVERVIEW_LOOKUPS + 1).fill('received'))
-    expect(premiumState(undefined, 'p0')).toBe('unknown')
-    expect(premiumState({ items: [], partial: false }, 'p0')).toBe('owed')
+  it.each([
+    ['PENDING', 'owed'],
+    ['FAILED', 'owed'],
+    ['SUCCEEDED', 'received'],
+  ])('tells what a %s premium means even when the list is partial', (status, state) => {
+    const premium = { id: 'y1', status, referenceType: 'POLICY', referenceId: 'p1' } as Payment
+    for (const partial of [true, false]) expect(premiumState({ items: [premium], partial }, 'p1')).toBe(state)
+  })
+
+  it('never calls a premium owed when it may be among payments that were not read', () => {
+    const refund = { id: 'y2', status: 'SUCCEEDED', referenceType: 'REFUND', referenceId: 'p1' } as Payment
+    expect(premiumState(undefined, 'p1')).toBe('unknown')
+    expect(premiumState({ items: [refund], partial: true }, 'p1')).toBe('unknown')
+    expect(premiumState({ items: [refund], partial: false }, 'p1')).toBe('owed')
   })
 
   it('reads cover and claims again after a change, and keeps the plans', async () => {
     const fetcher = server({
       [POLICIES]: page([policy()]),
       [CLAIMS]: page([]),
-      '/api/v1/payments?referenceId=p1': [],
+      [PAYMENTS]: page([]),
       '/api/v1/plans/plan1': { id: 'plan1', modules: [] },
     })
     const api = createApi(fetcher)
@@ -171,7 +154,7 @@ describe('client', () => {
     api.forgetCover()
     api.forgetClaims()
     await load()
-    expect(fetcher.mock.calls.map(([path]) => path).sort()).toEqual([CLAIMS, '/api/v1/payments?referenceId=p1', POLICIES])
+    expect(fetcher.mock.calls.map(([path]) => path).sort()).toEqual([CLAIMS, PAYMENTS, POLICIES])
   })
 
   it('hands over a read that has arrived without waiting', async () => {

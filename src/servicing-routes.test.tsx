@@ -35,6 +35,7 @@ it('moves from a payment to its policy, cancels it, and refreshes the lists', as
       return reply(policy)
     }
     if (path.startsWith('/api/v1/policies/p1')) return reply(policy)
+    if (path.startsWith('/api/v1/payments/mine?')) return reply({ content: payments, totalPages: 1 })
     if (path.startsWith('/api/v1/payments/')) return reply(payments.find((entry) => path.endsWith(entry.id)))
     if (path.startsWith('/api/v1/payments')) return reply(payments)
     return reply({ content: path.startsWith('/api/v1/policies') ? [policy] : [], totalPages: 1 })
@@ -53,32 +54,33 @@ it('moves from a payment to its policy, cancels it, and refreshes the lists', as
   expect(await screen.findByRole('link', { name: /Premium refund/ })).toBeTruthy()
 })
 
-it('reaches a payout past the first 30 references and opens its complete history', async () => {
-  const claims = Array.from({ length: 31 }, (_, i) => ({ id: 'c' + i, status: 'PAID' }))
-  const payout = {
-    id: 'payout', referenceType: 'CLAIM', referenceId: 'c30', referenceNumber: 'CLM-31',
+it('reaches a payout on an older page and opens its complete history', async () => {
+  const payment = (id: string, referenceNumber: string) => ({
+    id, referenceType: 'CLAIM', referenceId: 'c-' + id, referenceNumber,
     createdAt: '2026-01-01T00:00:00Z', amount: 1000, currency: 'KES', status: 'SUCCEEDED',
-  }
-  const lookups: string[] = []
+  })
+  const payout = payment('payout', 'CLM-31')
+  const reads: string[] = []
   net.fetch = async (path) => {
     const reply = (body: unknown) => new Response(JSON.stringify(body))
+    if (path.startsWith('/api/v1/payments')) reads.push(path)
     if (path === '/api/v1/payments/payout') return reply(payout)
-    if (path.startsWith('/api/v1/payments?')) {
-      lookups.push(path)
-      return reply(path.endsWith('=c30') ? [payout] : [])
+    if (path.startsWith('/api/v1/payments/mine?')) {
+      return reply({ content: [path.includes('page=0') ? payment('newer', 'CLM-99') : payout], totalPages: 2 })
     }
-    return reply({ content: path.startsWith('/api/v1/claims?') ? claims : [], totalPages: 1 })
+    if (path.startsWith('/api/v1/payments?')) return reply([payout])
+    return reply({ content: [], totalPages: 1 })
   }
   window.history.replaceState(null, '', '#/payments')
   render(<Dashboard user={user} onLogout={() => {}} />)
-  const more = await screen.findByRole('button', { name: 'Load more payments' })
-  expect(screen.queryByText('No payments yet')).toBeNull()
-  await userEvent.click(more)
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more payments' }))
   const link = await screen.findByRole('link', { name: /CLM-31/ })
-  expect(lookups).toHaveLength(31)
+  expect(screen.getByRole('link', { name: /CLM-99/ })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Load more payments' })).toBeNull()
+  expect(reads).toEqual(['/api/v1/payments/mine?page=0&size=100', '/api/v1/payments/mine?page=1&size=100'])
   await userEvent.click(link)
   await screen.findByText('There are no others.')
-  expect(lookups.slice(31)).toEqual(['/api/v1/payments?referenceId=c30'])
+  expect(reads.slice(2).sort()).toEqual(['/api/v1/payments/payout', '/api/v1/payments?referenceId=c-payout'])
 })
 
 it('keeps the plans a customer picks while they browse, and leads to the comparison', async () => {

@@ -222,11 +222,11 @@ describe('signed-in navigation', () => {
 })
 
 describe('the first page after sign-in', () => {
-  it.each(['/', '/#/policies/p1'])('asks for its records early and only once, at %s', async (address) => {
+  it.each([['/', 4], ['/#/policies/p1', 3]])('asks for its records early and only once, at %s', async (address, count) => {
     window.history.replaceState(null, '', address)
     accessToken = `head.${btoa(JSON.stringify({ roles: ['CUSTOMER'] })).replace(/=+$/, '')}.sign`
     const early = firstReads()
-    expect(early).toHaveLength(3)
+    expect(early).toHaveLength(count)
     render(<App />)
     await signIn()
     await screen.findByRole('link', { name: 'Inbox' })

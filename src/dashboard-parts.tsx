@@ -501,7 +501,7 @@ export function PartialHistory() {
     <p className="srv-partial">
       <CircleAlert size={18} aria-hidden="true" />
       <span>
-        <strong>This history is incomplete.</strong> Open Payments and choose Load more payments to check additional policies and claims.
+        <strong>This history is incomplete.</strong> Open Payments and choose Load more payments to see older ones.
       </span>
     </p>
   )
