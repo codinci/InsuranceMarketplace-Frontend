@@ -144,7 +144,7 @@ Three backend changes, each on its own branch, replace work the app did itself. 
 **To verify by hand**, with fictional accounts and the browser's network panel open:
 
 1. Sign in as a customer with several policies. The overview asks for payments once. Payments lists premiums, payouts and refunds, newest first, and an unpaid premium still shows as owed.
-2. Open the plan list. There are two requests, whatever the number of insurers. Comparing two plans still works.
+2. Open the plan list. On a cold load, the first insurer and plan pages load in parallel. Each list needs another request for every additional page of up to 100 records. Comparing two plans still works.
 3. Have an insurer pay a claim, or cancel a policy that gives a refund. Leave Payments and open it again. The payout or refund is there without **Refresh**.
 4. As a customer with more than 100 payments, choose **Load more payments**. The list stays on screen and focus moves to the first older payment. Until everything is read, the overview says **Check payment status** for an unpaid policy whose premium it has not seen.
 5. Reload on a policy. The same policy opens without a sign-in form in between. Under Application, the `refresh_session` cookie is marked HttpOnly, and Local Storage holds only `miale.session`.
