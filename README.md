@@ -30,9 +30,11 @@ Customers choose **Forgot password?** on the sign-in form. The confirmation is t
 
 The backend keeps recovery off by default, and the app then says it is unavailable. To try it, turn on the local mail sandbox described in the [backend runbook](https://github.com/codinci/InsuranceMarketplace/blob/main/docs/runbook.md). It needs a backend version with password reset and the notification API. The sandbox never sends real email.
 
+The same sandbox can catch the emails about new inbox messages. They have their own setting, `NOTIFICATION_EMAIL_DELIVERY`, and are off by default. The inbox works without them. Email is the only channel outside the app: there are no text messages or push notifications.
+
 ## Member dashboard
 
-The dashboard reads customer data from the gateway under `/api/v1`. It uses the signed-in customer's access token for each request. The **Inbox** beside the account link lists the customer's own notifications, newest first. The backend does not record which ones were read, so there is no unread count. Staff accounts open the staff workspace instead. No sample policies, claims or payments are bundled with the app.
+The dashboard reads customer data from the gateway under `/api/v1`. It uses the signed-in customer's access token for each request. The **Inbox** beside the account link lists the customer's own notifications, newest first. The backend does not record which ones were read, so there is no unread count. A message reads **Email notice sent** when the backend reports that its mail server accepted a short email about it. That does not mean the email arrived. The email holds no details and links to `#/inbox`, which opens after sign-in. Staff accounts open the staff workspace instead. No sample policies, claims or payments are bundled with the app.
 
 Payments come from one list of everything the customer paid or was paid, read 100 at a time. Opening **Payments** reads the newest ones again, because payouts and refunds arrive without the customer doing anything in the app. While older payments have not been read, the app says a premium is owed only if it has seen that premium unpaid.
 

@@ -154,3 +154,21 @@ Three backend changes, each on its own branch, replace work the app did itself. 
 **Checked against the real services.** The production build ran in Chromium against a temporary stack with the three backend changes merged: the gateway, auth, policy, claim and payment services, Kafka, Postgres and object storage. All accounts and payments were made up, and the stack was removed afterwards. It covered a premium that was due, declined and then paid, a claim payout, a cancellation refund, a declined payout and refund that an administrator repeated, 231 payments over three pages, a second customer who sees none of it, and steps 1 to 7. The notification service was left out, so the inbox was not part of this check. A refund appears about a second after a cancellation. Payments opened sooner than that shows it on the next visit.
 
 **Limits.** Tabs share one session, so two people cannot use two accounts in one browser profile. Unfinished forms are still lost on a reload. A browser that blocks storage signs out on a reload, as before. An access token that was already issued works until it expires, at most 15 minutes after a sign-out.
+
+## Emails about inbox messages | 28 December 2026
+
+The backend can email a customer when something new is in the inbox ([ADR-033](https://github.com/codinci/InsuranceMarketplace/blob/main/docs/adr/ADR-033-notification-email.md)). It is off by default and sends to a local test mailbox only. The inbox shows **Email notice sent** on a message only when the backend reports that the mail server accepted one. An older backend does not report it, and the inbox then shows nothing about email. The password recovery screen now says a link is on its way instead of claiming it was sent, because the backend answers before it sends.
+
+**Checked against the real services.** The production build ran in Chromium with the gateway, auth and notification services, Kafka, Postgres and Mailpit in a temporary stack, which was removed afterwards. All accounts were made up. The claim and payment messages were written to Kafka by hand, because those services were left out.
+
+| Step | Result |
+| --- | --- |
+| Register while the mail server is down | The welcome message is in the inbox, without an email notice |
+| Start the mail server | One welcome email arrives within a minute, and the inbox says so |
+| Receive a claim question and send its event twice | One message and one email. The email has no claim number or question in it |
+| Upgrade a stack with an existing customer | No second welcome and no email. Their next message is emailed |
+| Open the inbox as another customer, as staff and signed out | Only their own messages, 403 and 401 |
+| Reset the password from the emailed link | The old password is refused and the new one works |
+| Open the inbox link from an email while signed out | The inbox opens after sign-in |
+
+**Limits.** Customers cannot turn emails off, and nobody confirms that an address belongs to the customer. The inbox has no read or unread state, and new messages appear after **Refresh** or on the next visit.

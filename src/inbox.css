@@ -42,6 +42,12 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+.inbox small {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: var(--muted);
+}
 .inbox .dash-link {
   min-height: 44px;
 }

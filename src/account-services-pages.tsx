@@ -92,10 +92,12 @@ export function ForgotPassword({ onBack }: { onBack: () => void }) {
       <>
         <Heading key="sent">Check your email</Heading>
         <p className="recovery-note">
-          If <strong>{sentTo}</strong> belongs to a customer account, we have sent it a link to choose a new password. The
+          If <strong>{sentTo}</strong> belongs to a customer account, a link to choose a new password is on its way. The
           link works once, for a short time. Only the newest link works.
         </p>
-        <p className="recovery-note">No message after a few minutes? Check the spelling and your spam folder.</p>
+        <p className="recovery-note">
+          No message after a few minutes? Check the spelling and your spam folder, then ask for another link.
+        </p>
         <button type="button" className="primary recovery-action" onClick={onBack}>
           Back to sign in
         </button>

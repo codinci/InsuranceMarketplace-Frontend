@@ -1,7 +1,15 @@
 /** The customer inbox API. */
 import { DashboardError, formatDate, money, type Fetcher, type Section } from './dashboard-data'
 
-export type Notification = { id: string; type: string; subject: string; body: string; sentAt: string }
+export type Notification = {
+  id: string
+  type: string
+  subject: string
+  body: string
+  sentAt: string
+  /** When a mail server accepted a short email about this message. Missing if none was sent. Says nothing of delivery. */
+  emailedAt?: string
+}
 export type InboxPageData = { content: Notification[]; page: number; totalPages: number; totalElements: number }
 
 const INBOX_SIZE = 20
@@ -22,9 +30,9 @@ export async function loadInbox(fetcher: Fetcher, page: number): Promise<InboxPa
   if (!response.ok) throw new DashboardError(response.status, isText(body.code) ? body.code : '')
   if (!Array.isArray(body.content) || typeof body.totalPages !== 'number') throw new DashboardError(502)
   return {
-    content: body.content.map(record).flatMap(({ id, type, subject, body: text, sentAt }) =>
+    content: body.content.map(record).flatMap(({ id, type, subject, body: text, sentAt, emailedAt }) =>
       isText(id) && isText(type) && isText(subject) && isText(text) && isText(sentAt)
-        ? [{ id, type, subject, body: text, sentAt }]
+        ? [{ id, type, subject, body: text, sentAt, ...(isText(emailedAt) && { emailedAt }) }]
         : [],
     ),
     page,
