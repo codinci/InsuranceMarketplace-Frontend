@@ -84,7 +84,7 @@ function backend() {
       }
       case 'GET /api/v1/insurers':
         return page([{ id: 'i1', code: 'ACACIA', name: 'Acacia Assurance' }])
-      case 'GET /api/v1/insurers/ACACIA/plans':
+      case 'GET /api/v1/plans':
         return page([{ ...PLAN, productName: 'Medical', saleTo: null, modules: [] }])
       case 'GET /api/v1/plans/plan1':
         return reply(PLAN)

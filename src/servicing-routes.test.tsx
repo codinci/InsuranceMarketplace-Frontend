@@ -86,7 +86,7 @@ it('reaches a payout on an older page and opens its complete history', async () 
 it('keeps the plans a customer picks while they browse, and leads to the comparison', async () => {
   const plan = (id: string) => ({ id, code: id, name: `Plan ${id}`, productName: '', currency: 'KES', saleTo: null, modules: [] })
   net.fetch = async (path) => {
-    const content = path.includes('/insurers/ACACIA/plans')
+    const content = path.startsWith('/api/v1/plans?')
       ? ['a', 'b', 'c', 'd'].map(plan)
       : path.startsWith('/api/v1/insurers')
         ? [{ id: 'i1', code: 'ACACIA', name: 'Acacia Assurance' }]

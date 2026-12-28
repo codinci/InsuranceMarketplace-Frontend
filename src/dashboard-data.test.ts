@@ -8,6 +8,7 @@ import {
   formatDate,
   formatTime,
   headline,
+  insurerName,
   limitText,
   money,
   premiumState,
@@ -155,6 +156,30 @@ describe('client', () => {
     api.forgetClaims()
     await load()
     expect(fetcher.mock.calls.map(([path]) => path).sort()).toEqual([CLAIMS, PAYMENTS, POLICIES])
+  })
+
+  it('reads the plans of every insurer in one list, and still names an insurer that sells none', async () => {
+    const insurers = Array.from({ length: 12 }, (_, i) => ({ id: `i${i}`, code: `INS-${i}`, name: `Insurer ${i}` }))
+    const plan = (id: string, insurerCode: string) => ({ id, insurerCode, code: 'STANDARD', name: `Plan ${id}` })
+    const fetcher = server({
+      '/api/v1/insurers?page=0&size=100': page(insurers),
+      '/api/v1/plans?page=0&size=100': page([plan('a', 'INS-0'), plan('b', 'INS-1')], 2),
+      '/api/v1/plans?page=1&size=100': page([plan('c', 'INS-1')], 2),
+    })
+    const catalogue = await createApi(fetcher).catalogue()
+    expect(catalogue.plans.map((entry) => entry.id)).toEqual(['a', 'b', 'c'])
+    expect(fetcher).toHaveBeenCalledTimes(3)
+    // Two insurers can use the same plan code.
+    expect(planName({ insurerCode: 'INS-1', planCode: 'STANDARD' }, catalogue)).toBe('Plan b')
+    expect(insurerName('INS-11', catalogue)).toBe('Insurer 11')
+  })
+
+  it('reports a catalogue it could not read in full, and can try again', async () => {
+    const routes: Record<string, unknown> = { '/api/v1/insurers?page=0&size=100': page([]), '/api/v1/plans?page=0&size=100': 503 }
+    const api = createApi(server(routes))
+    await expect(api.catalogue()).rejects.toThrow('unavailable')
+    routes['/api/v1/plans?page=0&size=100'] = page([{ id: 'a' }])
+    await expect(api.catalogue()).resolves.toMatchObject({ plans: [{ id: 'a' }] })
   })
 
   it('hands over a read that has arrived without waiting', async () => {

@@ -480,11 +480,9 @@ export function createApi(fetcher: Fetcher) {
       ),
     catalogue: () =>
       cached('catalogue', async (): Promise<Catalogue> => {
-        const insurers = await all<Insurer>('/api/v1/insurers')
-        const plans = await Promise.all(
-          insurers.map((insurer) => all<Plan>(`/api/v1/insurers/${id(insurer.code)}/plans`)),
-        )
-        return { insurers, plans: plans.flat() }
+        // Insurers come from their own list, because a customer can hold a policy of one that sells nothing today.
+        const [insurers, plans] = await Promise.all([all<Insurer>('/api/v1/insurers'), all<Plan>('/api/v1/plans')])
+        return { insurers, plans }
       }),
     /** Premiums and refunds are filed under the policy id, claim payouts under the claim id. */
     paymentsFor: async (referenceId: string): Promise<Payments> => ({

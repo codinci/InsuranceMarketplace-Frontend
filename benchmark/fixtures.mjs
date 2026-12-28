@@ -126,6 +126,7 @@ export function answer(method, url, headers, body) {
     if (more === 'documents') return [200, page([{ id: uuid(77), fileName: 'invoice.pdf', docType: 'INVOICE', sizeBytes: 20480, uploadedAt: at(-18) }])]
     return claim ? [200, claim] : [404, {}]
   }
+  if (path === '/api/v1/plans') return [200, page(Object.values(PLANS).flat())]
   if (area === 'insurers') return [200, page(id ? (PLANS[id] ?? []) : INSURERS)]
   if (path === '/api/v1/payments/mine') return [200, page([...who.payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)))]
   if (area === 'payments') return [200, who.payments.filter((entry) => entry.referenceId === searchParams.get('referenceId'))]
