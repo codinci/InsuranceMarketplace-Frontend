@@ -10,6 +10,7 @@ import {
   limitText,
   money,
   OVERVIEW_LOOKUPS,
+  premiumState,
   parseRoute,
   PAYMENT_LOOKUPS,
   paymentLabel,
@@ -126,6 +127,31 @@ describe('client', () => {
     await createApi(fetcher).payments(OVERVIEW_LOOKUPS)
     expect(fetcher).toHaveBeenCalledTimes(OVERVIEW_LOOKUPS + 2)
     expect(fetcher).toHaveBeenCalledWith('/api/v1/payments?referenceId=owed')
+  })
+
+  it('never calls a premium owed when its payment was not looked up', async () => {
+    const pending = Array.from({ length: OVERVIEW_LOOKUPS + 1 }, (_, i) => policy({ id: `p${i}`, status: 'PENDING_PAYMENT' }))
+    const paid = (referenceId: string) => ({
+      id: `y-${referenceId}`,
+      status: 'SUCCEEDED',
+      referenceType: 'POLICY',
+      referenceId,
+      createdAt: '2026-06-01T08:00:00Z',
+    })
+    const fetcher = server({
+      [POLICIES]: page(pending),
+      [CLAIMS]: page([]),
+      ...Object.fromEntries(pending.map((item) => [`/api/v1/payments?referenceId=${item.id}`, [paid(item.id)]])),
+    })
+    const api = createApi(fetcher)
+    const states = async (limit?: number) => {
+      const payments = await api.payments(limit)
+      return pending.map((item) => premiumState(payments, item.id)).sort()
+    }
+    expect(await states(OVERVIEW_LOOKUPS)).toEqual([...Array(OVERVIEW_LOOKUPS).fill('received'), 'unknown'])
+    expect(await states()).toEqual(Array(OVERVIEW_LOOKUPS + 1).fill('received'))
+    expect(premiumState(undefined, 'p0')).toBe('unknown')
+    expect(premiumState({ items: [], partial: false }, 'p0')).toBe('owed')
   })
 
   it('reads cover and claims again after a change, and keeps the plans', async () => {
