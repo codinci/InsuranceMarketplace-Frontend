@@ -1,9 +1,9 @@
 /**
  * Customer authentication against auth-service.
  *
- * Tokens live only in this module's memory: they are never written to storage, logged or exposed,
- * so reloading the page signs the user out. The refresh token is rotated shortly before the access
- * token expires, and subscribers receive null when the session can no longer be renewed.
+ * The access token lives only in this module's memory. The refresh token is in an HttpOnly cookie that no script can
+ * read, so the page can ask for a new access token after a reload without holding anything worth stealing. Nothing here
+ * is written to storage except a mark that a session exists (see `KEY`). Subscribers receive null when the session ends.
  */
 
 export type User = {
@@ -27,10 +27,11 @@ export type RegisterInput = {
   password: string
 }
 
-type Tokens = { accessToken: string; refreshToken: string; expiresIn: number }
+type Tokens = { accessToken: string; expiresIn: number }
 type Session = {
   accessToken: string
-  refreshToken: string
+  /** What this login wrote to storage, or null where the browser refuses storage. */
+  mark: string | null
   timer?: ReturnType<typeof setTimeout>
   /** Reads sent before the sign-in finished, by path. Each answers one authFetch of this session, if asked soon. */
   early?: { until: number; answers: Map<string, Promise<Response>> }
@@ -39,6 +40,13 @@ type Listener = (user: User | null) => void
 type Problem = { code: string; fields: string[] }
 
 const BASE = '/api/v1/auth'
+/**
+ * One browser has one session, shared by its tabs. Its mark is a random word per login: it says that there is a session
+ * to reopen and lets a tab notice that another one signed out or in. It is no secret and names nobody.
+ */
+const KEY = 'miale.session'
+/** The mark after a sign-out that the server has not confirmed yet. */
+const ENDING = 'ending'
 const REQUEST_TIMEOUT_MS = 15_000
 const REFRESH_LEAD_MS = 60_000
 const REFRESH_ATTEMPTS = 4
@@ -51,6 +59,9 @@ const UNAVAILABLE =
   'The service is unavailable right now. Please try again shortly.'
 const UNEXPECTED = 'Something went wrong. Please try again.'
 const SUPERSEDED = 'Sign-in was cancelled. Please try again.'
+const ENDED = 'Your session ended. Please sign in again.'
+const NOT_REOPENED =
+  'We could not reopen your account. Check your connection and reload the page, or sign in.'
 const SIGN_IN_AFTER_REGISTER =
   'Your account was created, but we could not sign you in. Please sign in.'
 
@@ -103,48 +114,86 @@ export function readEarly(paths: () => string[]): void {
   earlyPaths = paths
 }
 
+/** Whether a session was open here before the page was loaded. The server decides if it still is. */
+export function canRestore(): boolean {
+  const mark = readMark()
+  return mark !== null && mark !== ENDING
+}
+
+/**
+ * Reopens the session after a reload and notifies like a login. Does nothing if there is none. Rejects with a message
+ * if it ended meanwhile or the server cannot be reached. In the second case another reload may still succeed.
+ */
+export async function restore(): Promise<void> {
+  if (session) return
+  if (readMark() === ENDING) return exclusive(() => endCookie(true))
+  if (!canRestore()) return
+  const current = ++generation
+  await exclusive(async () => {
+    const mark = readMark()
+    if (current !== generation || !canRestore()) return
+    try {
+      const tokens = parseTokens(
+        await request('/session/refresh', { method: 'POST' }),
+      )
+      if (current === generation) await open(tokens, mark, current)
+    } catch (error) {
+      if (current !== generation) return
+      if (isTransient(error)) throw new AuthError(NOT_REOPENED)
+      void retire(mark)
+      throw new AuthError(ENDED)
+    }
+  })
+}
+
 export async function login(email: string, password: string): Promise<User> {
   const current = ++generation
-  const tokens = parseTokens(
-    await request('/login', {
+  return exclusive(async () => {
+    if (current !== generation) throw new AuthError(SUPERSEDED)
+    const answer = await request('/session', {
       method: 'POST',
       body: { email: email.trim(), password },
-    }),
-  )
-
-  const next: Session = {
-    accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-  }
-  let user: User
-  try {
-    if (current !== generation) throw new AuthError(SUPERSEDED)
-    if (isCustomerToken(next.accessToken)) {
-      const answers = new Map<string, Promise<Response>>()
-      for (const path of earlyPaths()) {
-        const answer = inHand(send(path, next.accessToken))
-        // Whoever asks for it handles the failure.
-        answer.catch(() => {})
-        answers.set(path, answer)
-      }
-      next.early = { until: Date.now() + EARLY_MS, answers }
+    })
+    // The cookie now belongs to this login, and the server has ended the one before it.
+    const previous = session
+    if (previous) clearTimeout(previous.timer)
+    const mark = writeMark(newMark())
+    try {
+      const tokens = parseTokens(answer)
+      if (current !== generation) throw new AuthError(SUPERSEDED)
+      return await open(tokens, mark, current)
+    } catch (error) {
+      if (previous && session === previous) endSession(previous)
+      void retire(mark)
+      throw error
     }
-    user = parseUser(
-      await request('/me', { method: 'GET', accessToken: tokens.accessToken }),
-    )
-    if (current !== generation) throw new AuthError(SUPERSEDED)
-  } catch (error) {
-    void revoke(tokens.refreshToken)
-    throw error
-  }
+  })
+}
 
-  const previous = session
-  if (previous) {
-    clearTimeout(previous.timer)
-    void revoke(previous.refreshToken)
+/** Loads the account that the tokens belong to and makes it this tab's session. */
+async function open(
+  tokens: Tokens,
+  mark: string | null,
+  current: number,
+): Promise<User> {
+  const next: Session = { accessToken: tokens.accessToken, mark }
+  if (isCustomerToken(next.accessToken)) {
+    const answers = new Map<string, Promise<Response>>()
+    for (const path of earlyPaths()) {
+      const answer = inHand(send(path, next.accessToken))
+      // Whoever asks for it handles the failure.
+      answer.catch(() => {})
+      answers.set(path, answer)
+    }
+    next.early = { until: Date.now() + EARLY_MS, answers }
   }
+  const user = parseUser(
+    await request('/me', { method: 'GET', accessToken: tokens.accessToken }),
+  )
+  // Signed out meanwhile, in this tab or another one.
+  if (current !== generation || !isShared(next)) throw new AuthError(SUPERSEDED)
   session = next
-  scheduleRefresh(session, tokens.expiresIn)
+  scheduleRefresh(next, tokens.expiresIn)
   emit(user)
   return user
 }
@@ -173,16 +222,94 @@ export async function register(input: RegisterInput): Promise<User> {
 }
 
 /**
- * Signs out locally at once, then asks the server to revoke the login. Never rejects: if the server
- * cannot be reached, the only copy of the tokens has already been discarded.
+ * Signs out locally at once, then asks the server to end the login and remove the cookie. Never rejects: if the server
+ * cannot be reached, the session stays closed here and the request is made again when the connection or the page is back.
  */
 export async function logout(): Promise<void> {
   generation++
   const ended = session
-  if (!ended) return
-  endSession(ended)
-  await revoke(ended.refreshToken)
+  if (ended) endSession(ended)
+  // Without a session here, one may still be reopening.
+  else if (!canRestore()) return
+  await retire(ended ? ended.mark : readMark())
 }
+
+/** Ends the login that wrote this mark, unless another tab has signed in or out since. */
+async function retire(mark: string | null): Promise<void> {
+  if (mark !== null) {
+    if (readMark() !== mark) return
+    writeMark(ENDING)
+  }
+  await exclusive(() => endCookie(mark !== null))
+}
+
+async function endCookie(marked: boolean): Promise<void> {
+  // Whoever signed in while this waited owns the cookie now.
+  if (marked && readMark() !== ENDING) return
+  try {
+    await request('/session', { method: 'DELETE' })
+  } catch (error) {
+    if (isTransient(error)) return
+  }
+  if (marked) clearMark()
+}
+
+/**
+ * Tabs share the cookie, so only one at a time may change it. Browsers without locks still work: the server accepts a
+ * cookie again for a moment when two tabs use it at once.
+ */
+function exclusive<T>(work: () => Promise<T>): Promise<T> {
+  const locks = globalThis.navigator?.locks as LockManager | undefined
+  return locks ? (locks.request(KEY, work) as Promise<T>) : work()
+}
+
+function readMark(): string | null {
+  try {
+    return localStorage.getItem(KEY)
+  } catch {
+    return null
+  }
+}
+
+/** Returns the mark, or null if the browser refuses to store it. The session then ends with a reload. */
+function writeMark(mark: string): string | null {
+  try {
+    localStorage.setItem(KEY, mark)
+    return mark
+  } catch {
+    return null
+  }
+}
+
+function clearMark(): void {
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    // Nothing was stored.
+  }
+}
+
+const newMark = () =>
+  Date.now().toString(36) + Math.random().toString(36).slice(2)
+
+/** Whether this tab's session is still the browser's session. */
+const isShared = (target: Session) =>
+  target.mark === null || readMark() === target.mark
+
+/** Another tab signed out, or signed in as someone else. The cookie is no longer ours to end. */
+function leaveIfReplaced(): void {
+  if (session && !isShared(session)) endSession(session)
+}
+
+// Absent while the build draws the sign-in page.
+globalThis.addEventListener?.('storage', (event) => {
+  if (event.key === KEY || event.key === null) leaveIfReplaced()
+})
+// A page the browser kept for the Back button misses storage events.
+globalThis.addEventListener?.('pageshow', leaveIfReplaced)
+globalThis.addEventListener?.('online', () => {
+  if (readMark() === ENDING) void exclusive(() => endCookie(true))
+})
 
 function endSession(ended: Session): void {
   clearTimeout(ended.timer)
@@ -213,32 +340,36 @@ function scheduleRefresh(target: Session, expiresIn: number): void {
 }
 
 async function refresh(target: Session, attempt: number): Promise<void> {
-  try {
-    const tokens = parseTokens(
-      await request('/refresh', {
-        method: 'POST',
-        body: { refreshToken: target.refreshToken },
-      }),
-    )
-    if (session !== target) {
-      // Signed out while the rotation was in flight: do not leave the new token usable.
-      void revoke(tokens.refreshToken)
-      return
-    }
-    target.accessToken = tokens.accessToken
-    target.refreshToken = tokens.refreshToken
-    scheduleRefresh(target, tokens.expiresIn)
-  } catch (error) {
+  await exclusive(async () => {
     if (session !== target) return
-    if (isTransient(error) && attempt < REFRESH_ATTEMPTS) {
-      target.timer = setTimeout(
-        () => void refresh(target, attempt + 1),
-        RETRY_DELAY_MS,
+    if (!isShared(target)) return endSession(target)
+    try {
+      const tokens = parseTokens(
+        await request('/session/refresh', { method: 'POST' }),
       )
-    } else {
+      // Signed out while the request was in flight: the sign-out ends the new cookie as well.
+      if (session !== target) return
+      // Never go on as somebody else, whose cookie this browser may hold by now.
+      if (
+        claimsOf(tokens.accessToken)?.sub !== claimsOf(target.accessToken)?.sub
+      ) {
+        return endSession(target)
+      }
+      target.accessToken = tokens.accessToken
+      scheduleRefresh(target, tokens.expiresIn)
+    } catch (error) {
+      if (session !== target) return
+      if (isTransient(error) && attempt < REFRESH_ATTEMPTS) {
+        target.timer = setTimeout(
+          () => void refresh(target, attempt + 1),
+          RETRY_DELAY_MS,
+        )
+        return
+      }
       endSession(target)
+      void retire(target.mark)
     }
-  }
+  })
 }
 
 function isTransient(error: unknown): boolean {
@@ -251,16 +382,8 @@ function isTransient(error: unknown): boolean {
   )
 }
 
-async function revoke(refreshToken: string): Promise<void> {
-  try {
-    await request('/logout', { method: 'POST', body: { refreshToken } })
-  } catch {
-    // Best effort: see logout().
-  }
-}
-
 type RequestOptions = {
-  method: 'GET' | 'POST'
+  method: 'GET' | 'POST' | 'DELETE'
   body?: unknown
   accessToken?: string
 }
@@ -276,6 +399,8 @@ async function request(
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
   if (options.accessToken)
     headers.Authorization = `Bearer ${options.accessToken}`
+  // Another site cannot send this header, so the server knows that the cookie was sent on purpose.
+  if (path.startsWith('/session')) headers['X-Session-Request'] = '1'
 
   let response: Response
   let text: string
@@ -287,6 +412,8 @@ async function request(
         options.body === undefined ? undefined : JSON.stringify(options.body),
       cache: 'no-store',
       redirect: 'error',
+      // A sign-out goes out even if the tab is closed right after it.
+      keepalive: options.method === 'DELETE',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
     text = await response.text()
@@ -315,7 +442,7 @@ async function request(
 function messageFor(path: string, status: number, problem: Problem): string {
   if (Object.hasOwn(MESSAGES, problem.code)) return MESSAGES[problem.code]
   if (problem.code === 'VALIDATION_FAILED') {
-    if (path === '/login') return 'Enter a valid email address and password.'
+    if (path === '/session') return 'Enter a valid email address and password.'
     const known = [...new Set(problem.fields)].filter((field) =>
       Object.hasOwn(FIELD_MESSAGES, field),
     )
@@ -351,7 +478,6 @@ function parseTokens(body: unknown): Tokens {
   if (
     !isRecord(body) ||
     !isToken(body.accessToken) ||
-    !isToken(body.refreshToken) ||
     typeof body.tokenType !== 'string' ||
     body.tokenType.toLowerCase() !== 'bearer' ||
     typeof body.expiresIn !== 'number' ||
@@ -360,23 +486,24 @@ function parseTokens(body: unknown): Tokens {
   ) {
     throw new AuthError(UNEXPECTED)
   }
-  return {
-    accessToken: body.accessToken,
-    refreshToken: body.refreshToken,
-    expiresIn: body.expiresIn,
-  }
+  return { accessToken: body.accessToken, expiresIn: body.expiresIn }
 }
 
-/** Only a hint about what to load. The server decides what a token may read. */
-function isCustomerToken(token: string): boolean {
+/** Only a hint for this page. The server decides what a token may do. */
+function claimsOf(token: string): Record<string, unknown> | undefined {
   try {
     const claims: unknown = JSON.parse(
       atob(token.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/')),
     )
-    return isRecord(claims) && Array.isArray(claims.roles) && claims.roles.includes('CUSTOMER')
+    return isRecord(claims) ? claims : undefined
   } catch {
-    return false
+    return undefined
   }
+}
+
+function isCustomerToken(token: string): boolean {
+  const roles = claimsOf(token)?.roles
+  return Array.isArray(roles) && roles.includes('CUSTOMER')
 }
 
 function send(path: string, token: string, init: RequestInit = {}): Promise<Response> {
@@ -480,7 +607,7 @@ export async function authFetch(
     token === current.accessToken
   ) {
     endSession(current)
-    void revoke(current.refreshToken)
+    void retire(current.mark)
   }
   return response
 }
