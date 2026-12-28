@@ -208,7 +208,9 @@ describe('words', () => {
 it('parses routes and falls back safely', () => {
   expect(parseRoute('')).toEqual({ section: 'overview' })
   expect(parseRoute('#/claims/c1')).toEqual({ section: 'claims', id: 'c1' })
-  expect(parseRoute('#/payments/x')).toEqual({ section: 'payments' })
+  expect(parseRoute('#/payments/x')).toEqual({ section: 'payments', id: 'x' })
+  expect(parseRoute('#/policies/p1/cancel')).toEqual({ section: 'policies', id: 'p1', action: 'cancel' })
+  expect(parseRoute('#/plans/compare/a,b')).toEqual({ section: 'plans', action: 'compare' })
   expect(parseRoute('#/claims/%')).toEqual({ section: 'claims' })
   expect(parseRoute('#/nonsense')).toEqual({ section: 'overview' })
 })

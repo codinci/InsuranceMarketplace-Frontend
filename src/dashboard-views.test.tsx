@@ -28,6 +28,7 @@ const policy: PolicySummary = {
 }
 const detail: PolicyDetail = {
   ...policy,
+  paymentId: 'y1',
   coverType: 'INDIVIDUAL',
   premium: {
     modules: [{ module: 'INPATIENT', option: 'IP-500K', amount: 24000 }],
@@ -168,6 +169,7 @@ describe('overview', () => {
     const second = { ...policy, id: 'p2', policyNumber: 'POL-2', startDate: '2026-08-01', endDate: '2027-07-31' }
     const page = overview({ policies: ready([second, policy]), selectedId: 'p2' })
     expect(page.match(/aria-pressed="true"/g)).toHaveLength(1)
+    expect(page).toContain('Your cover starts on 1 Aug 2026.')
     expect(page).toContain('Cover starts in 47 days')
     expect(page).toContain('href="#/policies/p2"')
   })
@@ -268,6 +270,7 @@ describe('insurer themes', () => {
           insurerName: 'Baobab Cover',
           name: 'Baobab Lite',
           currency: 'KES',
+          ageBasis: 'AT_START',
           eligibility: null,
           modules: [],
           waitingRules: null,

@@ -1,0 +1,204 @@
+// @vitest-environment happy-dom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DashboardError, shiftDay, today, type Catalogue, type Claim, type Payment, type PlanDetail, type PolicyDetail } from './dashboard-data'
+import type { Resource } from './dashboard-parts'
+import { CancelEntry, CancelPage } from './servicing-cancel'
+import { ComparePage } from './servicing-compare'
+import { PaymentDetailPage } from './servicing-payment'
+
+afterEach(cleanup)
+const ready = <T,>(data: T): Resource<T> => ({ state: 'ready', data })
+const DAY = today()
+const LOST = new DashboardError(0)
+
+const POLICY = {
+  id: 'p1', policyNumber: 'POL-1', status: 'ACTIVE', paymentId: 'y1', insurerCode: 'ACACIA', planCode: 'STANDARD', coverType: 'INDIVIDUAL',
+  startDate: shiftDay(DAY, -10), endDate: shiftDay(DAY, 354),
+  premium: { modules: [], adjustments: [], levies: [], annualPremium: 12000, currency: 'KES' },
+  members: [{ memberNumber: 'M-1', relationship: 'PRINCIPAL', firstName: 'Amina', lastName: 'Otieno', dateOfBirth: null }],
+  termsSnapshot: {
+    currency: 'KES', modules: [], waitingRules: [], exclusions: [], filingDeadlineDays: 90,
+    cancellation: { noticeDays: 30, refundModel: 'PRO_RATA', noRefundAfterMonths: 6, noRefundIfClaims: true },
+  },
+  cancelEffectiveDate: null, cancelReason: null, refundAmount: null,
+} as PolicyDetail
+const CANCELLED: PolicyDetail = {
+  ...POLICY, status: 'CANCELLED', cancelReason: 'CUSTOMER', cancelEffectiveDate: shiftDay(DAY, 30), refundAmount: 10684.93,
+}
+const PREMIUM: Payment = {
+  id: 'y1', status: 'SUCCEEDED', referenceType: 'POLICY', referenceId: 'p1', referenceNumber: 'POL-1', amount: 12000, currency: 'KES', createdAt: '2026-01-01T08:00:00Z',
+}
+const REFUND: Payment = { ...PREMIUM, id: 'y2', referenceType: 'REFUND', amount: 500 }
+
+describe('payment detail', () => {
+  const show = (payment: object, { partial = false, status = 'ACTIVE', unresolved = false } = {}) =>
+    render(
+      <PaymentDetailPage
+        paymentId="y1"
+        api={{ paymentNow: async () => payment as Payment, unresolved: new Map(unresolved ? [['y1', { key: 'k', decline: false, from: 'PENDING' }]] : []) }}
+        payments={ready({ items: [PREMIUM, REFUND], partial })}
+        policies={ready([{ ...POLICY, status, annualPremium: 12000, currency: 'KES' }])}
+        claims={ready([] as Claim[])}
+      />,
+    )
+  it('shows the reference and links a premium to its policy and refund', async () => {
+    show({ ...PREMIUM, providerRef: 'MOCK-9' })
+    expect(await screen.findByText('MOCK-9')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Acacia Standard' }).getAttribute('href')).toBe('#/policies/p1')
+    expect(screen.getByRole('link', { name: /Premium refund/ }).getAttribute('href')).toBe('#/payments/y2')
+    expect(screen.queryByRole('link', { name: /Pay premium/ })).toBeNull()
+    expect(screen.queryByText(/history is incomplete/)).toBeNull()
+  })
+  it('keeps the way back to an owed premium, and marks partial history', async () => {
+    show({ ...PREMIUM, status: 'PENDING' }, { partial: true, status: 'PENDING_PAYMENT' })
+    expect((await screen.findByRole('link', { name: /Pay premium/ })).getAttribute('href')).toBe('#/policies/p1/pay')
+    expect(screen.getByText(/history is incomplete/)).toBeTruthy()
+  })
+  it('sends an unconfirmed attempt to be checked first', async () => {
+    show({ ...PREMIUM, status: 'PENDING' }, { status: 'PENDING_PAYMENT', unresolved: true })
+    expect(await screen.findByRole('link', { name: 'Check this payment' })).toBeTruthy()
+  })
+  it('links a payout to its claim and never asks for money', async () => {
+    show({ ...PREMIUM, referenceType: 'CLAIM', referenceId: 'c1', status: 'FAILED' })
+    expect(await screen.findByRole('heading', { name: 'Claim payout' })).toBeTruthy()
+    expect(screen.getByText('To be paid to you')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'View claim' }).getAttribute('href')).toBe('#/claims/c1')
+    expect(screen.queryByRole('link', { name: /Pay premium/ })).toBeNull()
+  })
+})
+
+describe('cancelling', () => {
+  function setup(policy: PolicyDetail = POLICY, payment: Payment = PREMIUM) {
+    const db = { policy }
+    const api = { policyNow: vi.fn(async () => db.policy), paymentNow: vi.fn(async () => payment), forgetCover: vi.fn() }
+    const cancel = vi.fn(async () => (db.policy = CANCELLED))
+    const onChanged = vi.fn()
+    const view = render(<CancelPage policyId="p1" {...{ api, cancel, onChanged }} claims={ready([] as Claim[])} />)
+    return { db, api, cancel, onChanged, view, ui: userEvent.setup() }
+  }
+  it('does not imply that future cover is already in force during notice', async () => {
+    setup({ ...CANCELLED, startDate: shiftDay(DAY, 5), cancelEffectiveDate: shiftDay(DAY, 30) })
+    // On the policy card and in the outcome beside it.
+    expect(await screen.findAllByText(/Cover runs from/)).toHaveLength(2)
+    expect(screen.queryByText(/Members stay covered/)).toBeNull()
+  })
+
+  const tick = async (ui: ReturnType<typeof userEvent.setup>) => ui.click(await screen.findByRole('checkbox'))
+  const send = () => screen.getByRole('button', { name: 'Cancel this policy' })
+
+  it('needs an explicit yes, sends once, then shows what the server returned', async () => {
+    const { ui, cancel, api, onChanged, view } = setup()
+    await screen.findByText('30 days')
+    expect(document.body.textContent).not.toContain('10,684.93')
+    await ui.click(send())
+    expect(cancel).not.toHaveBeenCalled()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('checkbox')))
+    await tick(ui)
+    await ui.dblClick(send())
+    const heading = await screen.findByRole('heading', { name: 'This policy is cancelled' })
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(heading)
+    expect(screen.getByText(/10,684\.93/)).toBeTruthy()
+    expect(api.forgetCover).toHaveBeenCalled()
+    expect(onChanged).toHaveBeenCalledTimes(1)
+    // Leaving reads the records again, because the refund is filed a moment later.
+    view.unmount()
+    expect(onChanged).toHaveBeenCalledTimes(2)
+  })
+  it('sends nothing when the policy changed after the review', async () => {
+    const { ui, cancel, db } = setup({ ...POLICY, status: 'PENDING_PAYMENT' }, { ...PREMIUM, status: 'PENDING' })
+    await tick(ui)
+    db.policy = POLICY
+    await ui.click(send())
+    await screen.findByText(/changed since you opened/)
+    expect(cancel).not.toHaveBeenCalled()
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
+    expect(screen.getByText('30 days')).toBeTruthy()
+  })
+  it('believes the policy when the answer was lost', async () => {
+    const { ui, cancel, db } = setup()
+    cancel.mockImplementation(async () => {
+      db.policy = CANCELLED
+      throw LOST
+    })
+    await tick(ui)
+    await ui.click(send())
+    await screen.findByRole('heading', { name: 'This policy is cancelled' })
+    expect(screen.queryByText(/could not confirm/)).toBeNull()
+  })
+  it('claims nothing while the outcome is unknown, and lets the customer check', async () => {
+    const { ui, cancel, db } = setup()
+    cancel.mockRejectedValue(LOST)
+    await tick(ui)
+    await ui.click(send())
+    await screen.findByText('We could not confirm the cancellation')
+    expect(screen.getByRole('button', { name: 'Send the cancellation again' })).toBeTruthy()
+    db.policy = CANCELLED
+    await ui.click(screen.getByRole('button', { name: 'Check the policy' }))
+    await screen.findByRole('heading', { name: 'This policy is cancelled' })
+    expect(cancel).toHaveBeenCalledTimes(1)
+  })
+  it('says nothing was cancelled when claims cannot be checked', async () => {
+    const { ui, cancel } = setup()
+    cancel.mockRejectedValue(new DashboardError(503, 'CLAIMS_UNAVAILABLE'))
+    await tick(ui)
+    await ui.click(send())
+    await screen.findByText(/nothing was cancelled/)
+    expect(screen.queryByText('We could not confirm the cancellation')).toBeNull()
+  })
+  it('offers no confirmation when the notice outlasts the cover', async () => {
+    setup({ ...POLICY, endDate: shiftDay(DAY, 5) })
+    await screen.findByText('It is too late to cancel')
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+  it('shows the way in only while there is something to cancel', () => {
+    const { container, rerender } = render(<CancelEntry policy={POLICY} day={DAY} />)
+    expect(screen.getByRole('link', { name: /Review cancellation/ }).getAttribute('href')).toBe('#/policies/p1/cancel')
+    rerender(<CancelEntry policy={CANCELLED} day={DAY} />)
+    expect(container.textContent).toBe('')
+  })
+})
+
+describe('comparing', () => {
+  const plan = (id: string, name: string, scope: string, mandatory: boolean) =>
+    ({
+      id, name, insurerCode: 'ACACIA', insurerName: 'Acacia Assurance', currency: 'KES', ageBasis: 'AT_START',
+      eligibility: { coverTypes: ['FAMILY'], principalAge: null, spouseAge: null, childAge: null, maxChildren: 4 },
+      modules: [{
+        code: 'OUTPATIENT', mandatory,
+        options: [{
+          code: 'OP',
+          benefits: { code: 'OUTPATIENT', copay: null, requiredDocuments: [], children: [], limit: { amount: 40000, period: 'PER_YEAR', scope, maxPerVisit: null, maxCount: null } },
+        }],
+      }],
+      waitingRules: [], exclusions: [], filingDeadlineDays: 90, cancellation: { noticeDays: 14, refundModel: 'NONE' },
+    }) as unknown as PlanDetail
+  const plans = [plan('a', 'Plan A', 'SHARED', true), plan('b', 'Plan B', 'PER_MEMBER', false), plan('c', 'Plan C', 'SHARED', true), plan('d', 'Plan D', 'SHARED', true)]
+  const catalogue = {
+    insurers: [{ id: 'i', code: 'ACACIA', name: 'Acacia Assurance' }],
+    plans: plans.map((entry) => ({ ...entry, code: entry.id, productName: '', saleTo: null, modules: [] })),
+  } as Catalogue
+  const show = (ids: string[]) =>
+    render(<ComparePage ids={ids} catalogue={ready(catalogue)} loadPlan={async (id) => plans.find((entry) => entry.id === id)!} />)
+
+  it('tells shared from per-member limits and included from optional, with a quote link each', async () => {
+    show(['a', 'b'])
+    const table = within(await screen.findByRole('table'))
+    const cells = table.getAllByText(/40,000/).map((entry) => entry.closest('td')!.textContent)
+    expect(cells[0]).toMatch(/Included.*Shared limit/)
+    expect(cells[1]).toMatch(/Optional extra.*Per member/)
+    expect(table.getByRole('link', { name: 'Get a quote for Plan B' }).getAttribute('href')).toBe('#/plans/b/quote')
+  })
+  it('says when a plan in the link is gone, and stops at three choices', async () => {
+    const ui = userEvent.setup()
+    show(['a', 'old'])
+    expect(await screen.findByText(/1 plan from this link is not on sale/)).toBeTruthy()
+    expect(screen.getByText('Choose at least two plans')).toBeTruthy()
+    await ui.click(screen.getByRole('checkbox', { name: /Plan B/ }))
+    await ui.click(screen.getByRole('checkbox', { name: /Plan C/ }))
+    expect((screen.getByRole('checkbox', { name: /Plan D/ }) as HTMLInputElement).disabled).toBe(true)
+    expect(screen.getByRole('link', { name: 'Compare 3 plans' }).getAttribute('href')).toBe('#/plans/compare/a,b,c')
+  })
+})

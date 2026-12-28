@@ -1,0 +1,242 @@
+/* Payment details, cancelling and comparing plans. Builds on dashboard.css, which may load
+   after this file, so an override here must be more specific than the rule it replaces. */
+.srv-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+.srv-status > p {
+  flex: 1 1 280px;
+}
+.dash .srv-status .dash-button {
+  align-self: center;
+  margin-top: 0;
+}
+.dash-facts + .dash-test {
+  margin-top: 20px;
+}
+.dash .srv-partial {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: #fae6c3;
+  color: #6b430a;
+  font-size: 15px;
+}
+.srv-partial svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Cancelling */
+.srv-confirm {
+  display: grid;
+  gap: 20px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.dash .dash-button.srv-danger {
+  background: var(--clay);
+}
+.dash .dash-button.srv-danger:hover {
+  background: #7a2f18;
+}
+.dash .srv-next {
+  margin-top: 22px;
+}
+.dash .dash-beside .dash-bullets {
+  margin-top: 12px;
+}
+.dash h2[tabindex]:focus-visible {
+  outline-offset: 6px;
+}
+
+/* Choosing plans */
+.dash .srv-picker {
+  padding: 20px 22px 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.srv-picker > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-weight: 650;
+}
+.dash .srv-picker > p {
+  clear: both;
+  padding-top: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.srv-picker > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.srv-picker label {
+  display: flex;
+  gap: 11px;
+  min-height: 44px;
+  padding: 11px 15px;
+  border: 1px solid #81928a;
+  border-radius: 10px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.srv-picker label:has(:checked) {
+  border-color: var(--pine);
+  background: #eaf0e6;
+}
+.srv-picker label:has(:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.srv-picker label small {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The comparison */
+.srv-key {
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+}
+.srv-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: #e7eae3;
+  color: #4b5b53;
+  font-size: 13px;
+  font-weight: 600;
+}
+.srv-shared {
+  background: #fae6c3;
+  color: #6b430a;
+}
+.srv-each {
+  background: #d9ebdc;
+  color: #14513f;
+}
+.srv-table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.srv-table th,
+.srv-table td {
+  padding: 0 18px 0 0;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 450;
+  overflow-wrap: anywhere;
+}
+/* Plan names stay in view while the page scrolls. */
+.srv-table thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding-block: 14px;
+  background: var(--paper);
+  border-bottom: 2px solid var(--pine);
+}
+.srv-table thead .dash-insurer {
+  font-size: 13px;
+  color: var(--muted);
+}
+.srv-table thead a {
+  display: block;
+  margin-top: 6px;
+  font: 520 22px/1.2 'Fraunces Variable', Georgia, serif;
+  color: var(--pine);
+}
+.srv-table tbody th {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--pine);
+}
+.srv-table tbody td {
+  padding-top: 8px;
+  padding-bottom: 20px;
+}
+.srv-table .srv-inner th {
+  padding-top: 12px;
+  border-top-style: dashed;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.srv-table .srv-inner td {
+  padding-top: 4px;
+  padding-bottom: 14px;
+}
+.srv-table li + li {
+  margin-top: 4px;
+}
+.dash .srv-table p {
+  margin-top: 2px;
+  font-size: 14px;
+}
+.srv-table small {
+  display: block;
+  margin: 3px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.srv-level + .srv-level {
+  margin-top: 12px;
+}
+.srv-limit {
+  display: block;
+  margin-bottom: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.srv-included {
+  color: #14513f;
+}
+.srv-optional {
+  color: #6b430a;
+}
+.srv-absent {
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .dash .srv-confirm .dash-button,
+  .dash .srv-picker .dash-button {
+    justify-content: center;
+    width: 100%;
+  }
+  .srv-picker > div {
+    display: grid;
+  }
+  .srv-table th,
+  .srv-table td {
+    padding-right: 12px;
+  }
+  .srv-table thead a {
+    font-size: 18px;
+  }
+  /* Two plans fit a phone. Three scroll sideways. */
+  .srv-scroll[data-plans='3'] {
+    overflow-x: auto;
+  }
+  .srv-scroll[data-plans='3'] .srv-table {
+    min-width: 520px;
+  }
+}

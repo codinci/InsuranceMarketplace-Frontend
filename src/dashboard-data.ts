@@ -25,7 +25,16 @@ export type Benefit = {
   requiredDocuments: string[] | null
   children: Benefit[] | null
 }
-export type WaitingRule = { code: string; days: number }
+/** Quotes and plans list only the first two. The terms of a sold policy also say when a rule applies. */
+export type WaitingRule = {
+  code: string
+  days: number
+  precedence?: number
+  cause?: string | null
+  surgical?: boolean | null
+  conditionTags?: string[] | null
+  benefits?: string[] | null
+}
 export type Cancellation = { noticeDays: number | null }
 export type Member = {
   memberNumber: string
@@ -35,22 +44,25 @@ export type Member = {
   dateOfBirth: string | null
 }
 export type Charge = { code: string; amount: number }
+export type Premium = {
+  modules: { module: string; option: string; amount: number }[]
+  adjustments: Charge[] | null
+  levies: Charge[] | null
+  annualPremium: number
+  currency: string
+}
 export type PolicyDetail = {
   id: string
   policyNumber: string
   status: string
+  /** The premium payment, created with the policy. */
+  paymentId: string | null
   insurerCode: string
   planCode: string
   coverType: string
   startDate: string
   endDate: string
-  premium: {
-    modules: { module: string; option: string; amount: number }[]
-    adjustments: Charge[] | null
-    levies: Charge[] | null
-    annualPremium: number
-    currency: string
-  } | null
+  premium: Premium | null
   members: Member[]
   termsSnapshot: {
     currency: string
@@ -72,6 +84,8 @@ export type Claim = {
   moduleCode: string
   benefitCode: string
   cause: string | null
+  surgical?: boolean
+  conditionTags?: string[] | null
   incidentDate: string | null
   providerName: string | null
   description: string | null
@@ -84,6 +98,30 @@ export type Claim = {
   assessments: { ruleCode: string; result: string; detail: string | null }[] | null
   createdAt: string
   submittedAt: string | null
+}
+export type ClaimDetails = {
+  memberId: string
+  moduleCode: string
+  benefitCode: string
+  cause: 'ACCIDENT' | 'ILLNESS'
+  surgical: boolean
+  conditionTags: string[]
+  incidentDate: string
+  providerName: string
+  description: string
+  amountClaimed: number
+}
+export type ClaimInput = { policyId: string; claim: ClaimDetails }
+/** A policy as the claims service knows it. Its automatic checks read these same records. */
+export type ClaimPolicy = {
+  policyId: string
+  policyNumber: string
+  status: string
+  coverStart: string | null
+  coverEnd: string | null
+  cancelEffectiveDate: string | null
+  members: Member[]
+  termsSnapshot: (NonNullable<PolicyDetail['termsSnapshot']> & { insurerCode: string; planCode: string }) | null
 }
 export type StatusChange = { from: string | null; to: string; reason: string | null; changedAt: string }
 export type ClaimDocument = {
@@ -122,11 +160,13 @@ export type PlanDetail = {
   insurerName: string
   name: string
   currency: string
+  /** AT_START, or NEXT_BIRTHDAY when members are rated at the age they turn next. */
+  ageBasis: string
   eligibility: {
     coverTypes: string[] | null
     principalAge: { min: number; max: number } | null
     spouseAge: { min: number; max: number } | null
-    childAge: { min: number; max: number; maxIfStudent: number | null } | null
+    childAge: { min: number; max: number; maxIfStudent: number | null; studentEvidenceRequired?: boolean | null } | null
     maxChildren: number | null
   } | null
   modules: { code: string; mandatory: boolean; options: { code: string; benefits: Benefit | null }[] }[]
@@ -139,18 +179,58 @@ export type Profile = {
   firstName: string
   lastName: string
   dateOfBirth: string | null
+  sex: Sex | null
   nationalIdMasked: string | null
   phone: string | null
+}
+export type Sex = 'FEMALE' | 'MALE'
+export type ProfileInput = {
+  firstName: string
+  lastName: string
+  dateOfBirth: string
+  sex: Sex
+  nationalId: string
+  phone: string
+}
+export type Relationship = 'PRINCIPAL' | 'SPOUSE' | 'CHILD'
+export type QuoteMember = { relationship: Relationship; sex: Sex; dateOfBirth: string; student: boolean }
+export type QuoteInput = {
+  planId: string
+  coverType: string
+  startDate: string
+  members: QuoteMember[]
+  /** Module code to option code. */
+  selectedModules: Record<string, string>
+}
+export type Quote = QuoteInput & {
+  id: string
+  insurerCode: string
+  planCode: string
+  premium: Premium
+  validUntil: string
+  status: string
+}
+export type PurchaseInput = {
+  quoteId: string
+  members: (QuoteMember & { firstName: string; lastName: string })[]
+  declaration: { preExistingConditions: boolean; accepted: boolean }
 }
 
 /* ---------- Client ---------- */
 
 export type Fetcher = (path: string, init?: RequestInit) => Promise<Response>
 
-/** The message is always ours, never server text. */
+export type Issue = { code?: string; field?: string; memberIndex?: number }
+
+/** Failures of a service the server asks before it changes anything. */
+const REFUSED_EARLY = ['PAYMENT_UNAVAILABLE', 'POLICY_UNAVAILABLE']
+
+/** The message is always ours, never server text. The code and issues help pages choose better words. */
 export class DashboardError extends Error {
   readonly status: number
-  constructor(status: number) {
+  readonly code: string
+  readonly issues: Issue[]
+  constructor(status: number, code = '', issues: Issue[] = []) {
     super(
       status === 0
         ? 'We could not reach the service. Check your connection and try again.'
@@ -164,7 +244,32 @@ export class DashboardError extends Error {
     )
     this.name = 'DashboardError'
     this.status = status
+    this.code = code
+    this.issues = issues
   }
+
+  /** Whether a change that failed like this may still have been carried out. */
+  get uncertain(): boolean {
+    return this.status === 0 || this.status === 408 || (this.status >= 500 && !REFUSED_EARLY.includes(this.code))
+  }
+}
+
+const record = (value: unknown): Record<string, unknown> =>
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
+
+/** Keeps the stable codes of a problem response and drops its text. */
+async function failure(response: Response): Promise<DashboardError> {
+  const body = record(await response.json().catch(() => null))
+  const errors = Array.isArray(body.errors) ? body.errors.map(record) : []
+  return new DashboardError(
+    response.status,
+    typeof body.code === 'string' ? body.code : '',
+    errors.map(({ code, field, memberIndex }) => ({
+      code: typeof code === 'string' ? code : undefined,
+      field: typeof field === 'string' ? field : undefined,
+      memberIndex: typeof memberIndex === 'number' ? memberIndex : undefined,
+    })),
+  )
 }
 
 type Page<T> = { content: T[]; totalPages: number }
@@ -174,26 +279,42 @@ export const PAYMENT_LOOKUPS = 30
 const LOOKUPS_AT_ONCE = 5
 const PAID_OUT = ['APPROVED', 'PAYOUT_PENDING', 'PAID', 'PAYOUT_FAILED']
 
+/** One try at paying a premium. The key makes a repeat return the first result, not charge again. */
+export type PayAttempt = {
+  key: string
+  decline: boolean
+  /** The payment's status before this try, to tell a new failure from an old one. */
+  from: string
+}
+
 export type Api = ReturnType<typeof createApi>
 
 /** Caches each successful read until clear(), so moving between views does not refetch. */
 export function createApi(fetcher: Fetcher) {
   const cache = new Map<string, Promise<unknown>>()
 
-  async function read<T>(path: string): Promise<T> {
+  async function read<T>(path: string, init?: RequestInit): Promise<T> {
     let response: Response
     try {
-      response = await fetcher(path)
+      response = init ? await fetcher(path, init) : await fetcher(path)
     } catch {
       throw new DashboardError(0)
     }
-    if (!response.ok) throw new DashboardError(response.status)
+    if (!response.ok) throw await failure(response)
     try {
       return (await response.json()) as T
     } catch {
       throw new DashboardError(502)
     }
   }
+
+  /** Sends a change once. Only the customer decides whether to send it again. */
+  const write = <T>(method: 'POST' | 'PUT', path: string, body?: unknown, headers?: Record<string, string>) =>
+    read<T>(path, {
+      method,
+      headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
 
   function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
     const hit = cache.get(key)
@@ -208,29 +329,119 @@ export function createApi(fetcher: Fetcher) {
 
   const get = <T>(path: string) => cached(path, () => read<T>(path))
 
-  const all = <T>(path: string) =>
-    cached(path, async () => {
-      const items: T[] = []
-      for (let page = 0; ; page++) {
-        const body = await read<Page<T> | null>(`${path}?page=${page}&size=100`)
-        if (!body || !Array.isArray(body.content)) throw new DashboardError(502)
-        items.push(...body.content)
-        if (!body.content.length || page + 1 >= body.totalPages) return items
-      }
-    })
+  async function pages<T>(path: string): Promise<T[]> {
+    const items: T[] = []
+    for (let page = 0; ; page++) {
+      const body = await read<Page<T> | null>(`${path}?page=${page}&size=100`)
+      if (!body || !Array.isArray(body.content)) throw new DashboardError(502)
+      items.push(...body.content)
+      if (!body.content.length || page + 1 >= body.totalPages) return items
+    }
+  }
+
+  const all = <T>(path: string) => cached(path, () => pages<T>(path))
 
   const id = encodeURIComponent
   const policies = () => all<PolicySummary>('/api/v1/policies')
   const claims = () => all<Claim>('/api/v1/claims')
 
+  /** Forgets everything that buying or paying changes. */
+  function forgetCover() {
+    for (const key of [...cache.keys()]) {
+      if (key === 'payments' || /^\/api\/v1\/(policies|payments|quotes)/.test(key)) cache.delete(key)
+    }
+  }
+
+  /** Forgets the claim list, and what one claim has paid out. */
+  function forgetClaims(claimId?: string) {
+    cache.delete('/api/v1/claims')
+    cache.delete('payments')
+    if (claimId) cache.delete(`/api/v1/payments?referenceId=${id(claimId)}`)
+  }
+
+  /** Changes one claim and returns it as the server now has it. */
+  async function changeClaim(method: 'POST' | 'PUT', path: string, body?: unknown): Promise<Claim> {
+    try {
+      const claim = await write<Claim>(method, `/api/v1/claims${path}`, body)
+      if (!claim?.id || typeof claim.status !== 'string') throw new DashboardError(502)
+      return claim
+    } finally {
+      forgetClaims()
+    }
+  }
+
   return {
     clear: () => cache.clear(),
+    forgetCover,
+    forgetClaims,
+    /**
+     * Pay attempts whose result is unknown, by payment id. Trying again must reuse the same key and
+     * choice. They outlive clear() on purpose, and are gone when the customer signs out.
+     */
+    unresolved: new Map<string, PayAttempt>(),
+    saveProfile: async (input: ProfileInput) => {
+      cache.delete('profile')
+      const saved = await write<Profile>('PUT', '/api/v1/me/profile', input)
+      cache.set('profile', Promise.resolve(saved))
+      return saved
+    },
+    createQuote: async (input: QuoteInput) => {
+      const quote = await write<Quote>('POST', '/api/v1/quotes', input)
+      if (!quote?.id || !quote.premium) throw new DashboardError(502)
+      return quote
+    },
+    quote: (quoteId: string) => get<Quote>(`/api/v1/quotes/${id(quoteId)}`),
+    /** The server accepts one purchase per quote, so sending it twice cannot buy two policies. */
+    purchase: async (input: PurchaseInput) => {
+      try {
+        const policy = await write<PolicyDetail>('POST', '/api/v1/policies', input)
+        if (!policy?.id) throw new DashboardError(502)
+        return policy
+      } finally {
+        forgetCover()
+      }
+    },
+    /** Never cached: these two decide whether to ask for money. */
+    policyNow: (policyId: string) => read<PolicyDetail>(`/api/v1/policies/${id(policyId)}`),
+    paymentNow: (paymentId: string) => read<Payment>(`/api/v1/payments/${id(paymentId)}`),
+    pay: async (paymentId: string, attempt: PayAttempt) => {
+      try {
+        const payment = await write<Payment>(
+          'POST',
+          `/api/v1/payments/${id(paymentId)}/pay`,
+          attempt.decline ? { simulate: 'FAIL' } : undefined,
+          { 'Idempotency-Key': attempt.key },
+        )
+        if (typeof payment?.status !== 'string') throw new DashboardError(502)
+        return payment
+      } finally {
+        forgetCover()
+      }
+    },
     policies,
     claims,
     policy: (policyId: string) => get<PolicyDetail>(`/api/v1/policies/${id(policyId)}`),
-    claim: (claimId: string) => get<Claim>(`/api/v1/claims/${id(claimId)}`),
-    history: (claimId: string) => all<StatusChange>(`/api/v1/claims/${id(claimId)}/history`),
-    documents: (claimId: string) => all<ClaimDocument>(`/api/v1/claims/${id(claimId)}/documents`),
+    /** Never cached: a reviewer can move a claim at any time, and these decide what is offered next. */
+    claim: (claimId: string) => read<Claim>(`/api/v1/claims/${id(claimId)}`),
+    claimsNow: () => pages<Claim>('/api/v1/claims'),
+    history: (claimId: string) => pages<StatusChange>(`/api/v1/claims/${id(claimId)}/history`),
+    documents: (claimId: string) => pages<ClaimDocument>(`/api/v1/claims/${id(claimId)}/documents`),
+    claimPolicies: () => pages<ClaimPolicy>('/api/v1/claims/policies'),
+    claimPolicy: (policyId: string) => read<ClaimPolicy>(`/api/v1/claims/policies/${id(policyId)}`),
+    /** The server has no key to recognise a repeat, so callers must look for the draft before resending. */
+    createClaim: (input: ClaimInput) => changeClaim('POST', '', input),
+    updateClaim: (claimId: string, details: ClaimDetails) => changeClaim('PUT', `/${id(claimId)}`, details),
+    submitClaim: (claimId: string) => changeClaim('POST', `/${id(claimId)}/submit`),
+    withdrawClaim: (claimId: string) => changeClaim('POST', `/${id(claimId)}/withdraw`),
+    respondToClaim: (claimId: string) => changeClaim('POST', `/${id(claimId)}/respond`),
+    uploadDocument: async (claimId: string, docType: string, file: File) => {
+      const body = new FormData()
+      body.append('docType', docType)
+      body.append('file', file, file.name)
+      const saved = await read<ClaimDocument>(`/api/v1/claims/${id(claimId)}/documents`, { method: 'POST', body })
+      if (!saved?.id) throw new DashboardError(502)
+      return saved
+    },
     plan: (planId: string) => get<PlanDetail>(`/api/v1/plans/${id(planId)}`),
     /** Never cached: the link expires after five minutes. */
     documentUrl: async (claimId: string, documentId: string) => {
@@ -308,6 +519,14 @@ export function formatDate(value: string | null | undefined): string {
   }).format(date)
 }
 
+/** An instant in Nairobi time, for deadlines where the hour matters. */
+export function formatTime(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Not set'
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(date)
+  return `${formatDate(value)}, ${time}`
+}
+
 export function money(amount: number | null | undefined, currency = 'KES'): string {
   if (amount == null) return 'Not set'
   const digits = Number.isInteger(amount) ? 0 : 2
@@ -377,6 +596,10 @@ export const claimLabel = (status: string): Label =>
 
 const CLOSED_CLAIMS = ['PAID', 'REJECTED', 'WITHDRAWN']
 export const isOpenClaim = (claim: Claim) => !CLOSED_CLAIMS.includes(claim.status)
+
+/** The premium owed on a policy, leaving out any refund filed under the same policy. */
+export const premiumOf = (payments: Payments | undefined, policyId: string) =>
+  payments?.items.find((payment) => payment.referenceType === 'POLICY' && payment.referenceId === policyId)
 
 export function paymentLabel(payment: Payment): Label {
   const incoming = payment.referenceType !== 'POLICY'
@@ -481,7 +704,7 @@ export function coverLine(policy: PolicySummary, day: string, detail?: PolicyDet
       return wait === 1 ? 'Cover starts tomorrow' : `Cover starts in ${count(wait, 'day')}`
     }
     case 'pending':
-      return 'Cover has not started. The premium is still to be paid'
+      return 'Not active yet. Cover needs a paid and confirmed premium'
     case 'ended':
       return `Cover ended on ${formatDate(policy.endDate)}`
     case 'cancelled': {
@@ -490,6 +713,10 @@ export function coverLine(policy: PolicySummary, day: string, detail?: PolicyDet
         return detail?.cancelReason === 'UNPAID'
           ? 'Cancelled because the premium was not paid'
           : 'This policy was cancelled'
+      }
+      if (from <= policy.startDate) return 'Cancelled. Cover never starts'
+      if (day < policy.startDate) {
+        return `Cancelled. Cover runs from ${formatDate(policy.startDate)} to ${formatDate(shiftDay(from, -1))}`
       }
       return from > day
         ? `Cancelled. Members stay covered until ${formatDate(shiftDay(from, -1))}`
@@ -524,7 +751,7 @@ export function headline(firstName: string, policies: PolicySummary[], day: stri
   if (!lead) {
     return {
       title: `Welcome, ${firstName}.`,
-      text: 'Compare plans to find cover for you and your family.',
+      text: 'Compare plans, then get a quote for yourself or your family.',
     }
   }
   const active = policies.filter((policy) => phaseOf(policy, day) === 'active').length
@@ -545,7 +772,7 @@ export function headline(firstName: string, policies: PolicySummary[], day: stri
     case 'pending':
       return {
         title: `Almost there, ${firstName}.`,
-        text: 'Your premium is due. Payments are not available in this app yet.',
+        text: 'Pay your premium before the payment window closes to avoid cancellation.',
       }
     default:
       return {
@@ -557,16 +784,20 @@ export function headline(firstName: string, policies: PolicySummary[], day: stri
 
 /* ---------- Routes ---------- */
 
-export type Section = 'overview' | 'policies' | 'claims' | 'payments' | 'plans' | 'account'
-export type Route = { section: Section; id?: string }
-const DETAILS = ['policies', 'claims', 'plans']
+export type Section = 'overview' | 'policies' | 'claims' | 'payments' | 'plans' | 'quotes' | 'account' | 'inbox'
+export type Action = 'quote' | 'pay' | 'edit' | 'new' | 'claim' | 'cancel' | 'compare'
+export type Route = { section: Section; id?: string; action?: Action }
+const DETAILS = ['policies', 'claims', 'payments', 'plans', 'quotes']
 
 export function parseRoute(hash: string): Route {
-  const [section = '', id] = hash.replace(/^#\/?/, '').split('/')
-  if (!['policies', 'claims', 'payments', 'plans', 'account'].includes(section)) {
+  const [section = '', id, action] = hash.replace(/^#\/?/, '').split('/')
+  if (!['policies', 'claims', 'payments', 'plans', 'quotes', 'account', 'inbox'].includes(section)) {
     return { section: 'overview' }
   }
   const route: Route = { section: section as Section }
+  if (section === 'account' && id === 'edit') route.action = 'edit'
+  if (section === 'claims' && id === 'new') return { section, action: 'new' }
+  if (section === 'plans' && id === 'compare') return { section, action: 'compare' }
   if (id && DETAILS.includes(section)) {
     try {
       route.id = decodeURIComponent(id)
@@ -574,7 +805,13 @@ export function parseRoute(hash: string): Route {
       // A malformed link falls back to the list.
     }
   }
-  return route
+  if (route.id && section === 'plans' && action === 'quote') route.action = 'quote'
+  if (route.id && section === 'policies' && (action === 'pay' || action === 'claim' || action === 'cancel')) route.action = action
+  if (route.id && section === 'claims' && action === 'edit') route.action = 'edit'
+  // Quotes have no list of their own.
+  return section === 'quotes' && !route.id ? { section: 'plans' } : route
 }
-export const link = (section: Section, id?: string) =>
-  section === 'overview' ? '#/' : `#/${section}${id ? '/' + encodeURIComponent(id) : ''}`
+export const link = (section: Section, id?: string, action?: Action) =>
+  section === 'overview'
+    ? '#/'
+    : `#/${section}${id ? '/' + encodeURIComponent(id) : ''}${action ? '/' + action : ''}`

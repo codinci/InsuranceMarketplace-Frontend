@@ -1,0 +1,87 @@
+/* Inbox and password recovery. Uses the shared variables in style.css and the .dash pieces in dashboard.css. */
+.dash .dash-inbox {
+  justify-content: center;
+  min-width: 44px;
+}
+/* The bell alone, before the top bar runs out of room. */
+@media (max-width: 1180px) {
+  .dash-inbox .dash-user-name {
+    display: none;
+  }
+  .dash .dash-inbox[aria-current] {
+    border-radius: 8px;
+    background: #e4ece1;
+  }
+}
+.inbox {
+  outline: none;
+}
+.inbox li {
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+}
+.inbox li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.inbox li > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+}
+.dash .inbox h2 {
+  font-size: 17px;
+}
+.inbox time {
+  font-size: 14px;
+  color: var(--muted);
+}
+.dash .inbox li p {
+  margin: 6px 0 8px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.inbox .dash-link {
+  min-height: 44px;
+}
+.inbox-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.inbox-pages button:disabled {
+  cursor: default;
+  opacity: 0.45;
+  text-decoration: none;
+}
+
+.recovery-note strong {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.recovery-action {
+  margin-top: 30px;
+}
+/* The "Forgot password?" link under the sign-in password field. */
+.recovery-link {
+  display: flex;
+  min-height: 32px;
+  margin: -14px 0 14px auto;
+  font-size: 14px;
+  color: var(--leaf);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Keep all three account controls reachable on small phones. */
+@media (max-width: 370px) {
+  .dash:not(.staff) .dash-top,
+  .dash:not(.staff) .dash-user {
+    gap: 6px;
+  }
+}

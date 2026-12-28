@@ -1,6 +1,6 @@
 # Miale
 
-A responsive React and TypeScript client for [Insurance Marketplace](https://github.com/codinci/InsuranceMarketplace). Customers can sign in to review their policies, claims and payment activity. New members can browse the insurance catalogue. The app uses the gateway for account creation, sign-in, session renewal and sign-out.
+A responsive React and TypeScript client for [Insurance Marketplace](https://github.com/codinci/InsuranceMarketplace). Customers can compare plans, get a quote, buy individual or family cover and pay for it in a test checkout. They can file and follow up claims, cancel a policy, review payments and read notifications. Insurer staff get their own workspace for claim decisions, plans, team accounts and failed payments. The app uses the gateway for accounts, sessions and password recovery.
 
 ## Local development
 
@@ -13,20 +13,40 @@ npm run dev
 
 Open the local URL Vite prints. For a gateway on port 8080, set `MIALE_GATEWAY=http://127.0.0.1:8080` in the shell before starting Vite. The dev server proxies relative `/api` requests and preserves the original host. A deployed build needs a same-origin reverse proxy for these routes.
 
-Use fictional data in the demo. Create an account with a unique email and a 12–72 character password (maximum 72 UTF-8 bytes). Registration signs you in. Refresh tokens are kept in memory and rotated during the session. Reloading the page clears the local session. Sign out requests revocation on the server. Password recovery requires a future backend endpoint.
+Use fictional data in the demo. Create an account with a unique email and a 12–72 character password (maximum 72 UTF-8 bytes). Registration signs you in. Refresh tokens are kept in memory and rotated during the session. Reloading the page clears the local session. Sign out requests revocation on the server.
+
+## Password recovery
+
+Customers choose **Forgot password?** on the sign-in form. The confirmation is the same whether or not the account exists. The emailed link works once, for 30 minutes under the backend's default settings. A new password ends earlier sessions within 15 minutes. Opening a link takes priority over a session already open in that tab. The app removes the token from the address as soon as it loads and keeps it only in memory. Staff ask their administrator instead.
+
+The backend keeps recovery off by default, and the app then says it is unavailable. To try it, turn on the local mail sandbox described in the [backend runbook](https://github.com/codinci/InsuranceMarketplace/blob/main/docs/runbook.md). It needs a backend version with password reset and the notification API. The sandbox never sends real email.
 
 ## Member dashboard
 
-The dashboard reads customer data from the gateway under `/api/v1`. It uses the signed-in customer's access token for each request. Staff accounts keep their account view. No sample policies, claims or payments are bundled with the app.
-
-For a local walkthrough, first register a new customer to see the empty dashboard. To try a populated account, use the local backend to create a profile, request a quote, purchase the policy and complete the mock payment for that same customer. The [backend smoke script](https://github.com/codinci/InsuranceMarketplace/blob/main/scripts/smoke.sh) shows the request bodies and ordering. A paid policy can have a future start date.
+The dashboard reads customer data from the gateway under `/api/v1`. It uses the signed-in customer's access token for each request. The **Inbox** beside the account link lists the customer's own notifications, newest first. The backend does not record which ones were read, so there is no unread count. Staff accounts open the staff workspace instead. No sample policies, claims or payments are bundled with the app.
 
 Policy cards and plan listings take their photo and accents from the insurer code. An insurer without a theme gets a neutral one. See the [insurer themes and photo credits](BRAND.md#insurer-themes).
 
+## Buying cover
+
+Register a new customer with fictional details, then:
+
+1. Open a plan and choose **Get a quote**. Pick who to cover, a start date from tomorrow up to 60 days ahead, and the benefit levels that plan offers.
+2. Review the insurer's price, its breakdown and how long it is held. Changing any detail needs a new quote.
+3. Add an insurance profile if the account has none. It can also be added or edited under **Account**. The main member's date of birth and sex must match it. The server only returns a masked national ID, so any edit asks for the full ID again.
+4. Confirm each member's name, answer the health question and accept the terms. Nothing is ticked in advance.
+5. Pay the premium. The provider is a simulator, so no money moves. **Make this test payment fail** shows a declined payment.
+
+A policy that is not paid within 24 hours is cancelled under the backend's default settings. Until then, reopen it under **Policies** to pay. A paid policy can have a future start date and shows as Upcoming.
+
+The app never resends a change by itself. If the answer to a payment is lost, it checks the payment first, and repeating that payment reuses its idempotency key. If the answer to a purchase is lost, it checks the quote, which can create only one policy.
+
+Answers in unfinished forms, payment keys and personal details stay in memory. Signing out or reloading discards them. The backend has no list of quotes, so keep a quote's address to return to it after signing in again.
+
 ## Verification
 
-- `npm test` runs the Vitest suites, including session handling and dashboard behaviour.
+- `npm test` runs the Vitest suites, including session handling, password recovery, the inbox, claims, policy servicing, the staff workspace and the whole purchase journey against a fake gateway.
 - `npm run build` checks TypeScript and builds the static app in `dist/`.
-- For a live check, register, sign out, try a wrong password, then sign in with the correct one and confirm the account name.
+- For a live check, follow the steps under [Buying cover](#buying-cover) with a running backend. Also register, sign out, try a wrong password, then sign in with the correct one and confirm the account name.
 
 See the [visual identity](BRAND.md) and [API contracts](https://github.com/codinci/InsuranceMarketplace/tree/main/docs/openapi).

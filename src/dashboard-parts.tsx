@@ -17,8 +17,10 @@ import {
   type Catalogue,
   type Label,
   type Member,
+  type PlanDetail,
   type PolicyDetail,
   type PolicySummary,
+  type Premium,
 } from './dashboard-data'
 import { insurerTheme, PHOTO_CREDITS } from './insurer-theme'
 
@@ -173,6 +175,35 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
   )
 }
 
+export function PremiumFacts({ premium, more = [] }: { premium: Premium; more?: [string, ReactNode][] }) {
+  const line = (code: string, amount: number): [string, ReactNode] => [humanise(code), money(amount, premium.currency)]
+  return (
+    <Facts
+      items={[
+        ...premium.modules.map((entry) => line(entry.module, entry.amount)),
+        ...[...(premium.adjustments ?? []), ...(premium.levies ?? [])].map((entry) => line(entry.code, entry.amount)),
+        ['Total a year', <strong>{money(premium.annualPremium, premium.currency)}</strong>],
+        ...more,
+      ]}
+    />
+  )
+}
+
+const ages = (range: { min: number; max: number }) => `${range.min} to ${range.max} years`
+
+/** The ages and family size a plan accepts. */
+export function ageLimits(who: NonNullable<PlanDetail['eligibility']>): [string, string][] {
+  const facts: [string, string][] = []
+  if (who.principalAge) facts.push(['Main member', ages(who.principalAge)])
+  if (who.spouseAge) facts.push(['Spouse', ages(who.spouseAge)])
+  if (who.childAge) {
+    const student = who.childAge.maxIfStudent
+    facts.push(['Children', ages(who.childAge) + (student != null ? `, or ${student} if a student` : '')])
+  }
+  if (who.maxChildren != null) facts.push(['Most children', String(who.maxChildren)])
+  return facts
+}
+
 export function CoverTimeline({ policy, day }: { policy: PolicySummary; day: string }) {
   if (phaseOf(policy, day) !== 'active') return null
   const progress = coverProgress(policy, day)
@@ -213,11 +244,11 @@ export function PolicyCard(props: {
       <CoverTimeline policy={policy} day={day} />
       <dl className="dash-span">
         <div>
-          <dt>Cover starts</dt>
+          <dt>{policy.status === 'CANCELLED' ? 'Original start' : 'Cover starts'}</dt>
           <dd>{formatDate(policy.startDate)}</dd>
         </div>
         <div>
-          <dt>Cover ends</dt>
+          <dt>{policy.status === 'CANCELLED' ? 'Original end' : 'Cover ends'}</dt>
           <dd>{formatDate(policy.endDate)}</dd>
         </div>
         <div>

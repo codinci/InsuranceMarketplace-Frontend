@@ -1,0 +1,219 @@
+// @vitest-environment happy-dom
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { logout } from './auth'
+import { App } from './main'
+
+vi.mock('@fontsource-variable/dm-sans', () => ({}))
+vi.mock('@fontsource-variable/fraunces', () => ({}))
+
+const TOKEN = 'Ab_-'.repeat(10) + 'xyz'
+const PASSWORD = 'a-long-enough-password'
+const NEW_PASSWORD = 'a-brand-new-password'
+const CUSTOMER = { id: 'u1', email: 'amina@example.com', firstName: 'Amina', lastName: 'Otieno', roles: ['CUSTOMER'], insurerId: null }
+const ADJUSTER = { ...CUSTOMER, id: 's1', firstName: 'Baraka', roles: ['ADJUSTER'], insurerId: 'i1' }
+
+/** The real session code against a small gateway. */
+let account: { user: typeof CUSTOMER | typeof ADJUSTER; password: string; used: boolean }
+let calls: { path: string; body: any; auth: string | null }[]
+const callsTo = (path: string) => calls.filter((call) => call.path.startsWith(path))
+
+async function gateway(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const path = String(input)
+  const body = init.body ? JSON.parse(String(init.body)) : undefined
+  calls.push({ path, body, auth: new Headers(init.headers).get('Authorization') })
+  const reply = (value: unknown, status = 200) =>
+    new Response(value === undefined ? null : JSON.stringify(value), { status })
+  switch (path.split('?')[0]) {
+    case '/api/v1/auth/login':
+      return body.password === account.password
+        ? reply({ accessToken: 'access', refreshToken: 'refresh', tokenType: 'Bearer', expiresIn: 900 })
+        : reply({ code: 'INVALID_CREDENTIALS' }, 401)
+    case '/api/v1/auth/me':
+      return reply(account.user)
+    case '/api/v1/auth/logout':
+      return reply(undefined, 204)
+    case '/api/v1/auth/password-reset/request':
+      return reply(undefined, 202)
+    case '/api/v1/auth/password-reset/confirm':
+      if (account.used || body.token !== TOKEN) return reply({ code: 'INVALID_RESET_TOKEN' }, 400)
+      account.used = true
+      account.password = body.newPassword
+      return reply(undefined, 204)
+    case '/api/v1/me/profile':
+      return reply({ code: 'PROFILE_NOT_FOUND' }, 404)
+    case '/api/v1/notifications':
+      return reply({
+        content: [{ id: 'n1', type: 'ClaimApproved', subject: 'Claim approved', body: 'Claim CLM-1 was approved.', sentAt: '2026-12-01T08:00:00Z' }],
+        totalPages: 1,
+        totalElements: 1,
+      })
+    default:
+      return reply({ content: [], page: 0, totalPages: 0, totalElements: 0 })
+  }
+}
+
+const heading = (name: string) => screen.findByRole('heading', { name, level: 1 })
+
+async function signIn(password = PASSWORD) {
+  await userEvent.type(await screen.findByLabelText('Email address'), CUSTOMER.email)
+  await userEvent.type(screen.getByLabelText('Password'), password)
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+}
+
+/** What the browser does when a link is opened in a tab that already runs the app. */
+function go(hash: string) {
+  act(() => {
+    window.history.replaceState(null, '', hash)
+    window.dispatchEvent(new Event('hashchange'))
+  })
+}
+
+async function setPassword() {
+  await userEvent.type(screen.getByLabelText('New password'), NEW_PASSWORD)
+  await userEvent.click(screen.getByRole('button', { name: 'Change password' }))
+  await heading('Password changed')
+}
+
+beforeEach(() => {
+  account = { user: CUSTOMER, password: PASSWORD, used: false }
+  calls = []
+  window.history.replaceState(null, '', '/')
+  vi.stubGlobal('fetch', vi.fn(gateway))
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+})
+afterEach(async () => {
+  await act(() => logout())
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('password recovery from sign-in', () => {
+  it('opens the request screen, and Back returns to sign-in', async () => {
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Forgot password?' }))
+    expect(document.activeElement).toBe(await heading('Reset password'))
+    expect(document.title).toBe('Reset password | Miale')
+    await userEvent.click(screen.getByRole('button', { name: 'Back to sign in' }))
+    expect(document.activeElement).toBe(await heading('Welcome back'))
+    expect(document.title).toBe('Sign in | Miale')
+  })
+
+  it('is not offered while creating an account', async () => {
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    await heading('Create account')
+    expect(screen.queryByRole('button', { name: 'Forgot password?' })).toBeNull()
+  })
+
+  it('goes from the link to a new password to a signed-in dashboard', async () => {
+    window.history.replaceState(null, '', `/#/reset-password?token=${TOKEN}`)
+    render(<App />)
+    await heading('Choose a new password')
+    expect(window.location.href).not.toContain(TOKEN)
+    await setPassword()
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await signIn(PASSWORD)
+    expect((await screen.findByRole('alert')).textContent).toContain('incorrect')
+    await userEvent.clear(screen.getByLabelText('Password'))
+    await userEvent.type(screen.getByLabelText('Password'), NEW_PASSWORD)
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('link', { name: 'Inbox' })).toBeTruthy()
+  })
+
+  it('sends a used link to the request screen', async () => {
+    account.used = true
+    window.history.replaceState(null, '', `/#/reset-password?token=${TOKEN}`)
+    render(<App />)
+    await userEvent.type(await screen.findByLabelText('New password'), NEW_PASSWORD)
+    await userEvent.click(screen.getByRole('button', { name: 'Change password' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Get a new link' }))
+    await heading('Reset password')
+  })
+})
+
+describe('a reset link in a tab that is signed in', () => {
+  it.each([
+    ['customer', CUSTOMER, 'Your account'],
+    ['staff', ADJUSTER, 'Miale staff, claims queue'],
+  ])('comes before the %s workspace, and leaving it unused keeps the session', async (_who, user, landmark) => {
+    account.user = user
+    render(<App />)
+    await signIn()
+    await screen.findByRole('link', { name: landmark })
+
+    go(`/#/reset-password?token=${TOKEN}`)
+
+    await heading('Choose a new password')
+    expect(screen.queryByRole('link', { name: landmark })).toBeNull()
+    expect(window.location.href).not.toContain(TOKEN)
+    await userEvent.click(screen.getByRole('button', { name: 'Back to your account' }))
+    expect(await screen.findByRole('link', { name: landmark })).toBeTruthy()
+    expect(callsTo('/api/v1/auth/logout')).toHaveLength(0)
+  })
+
+  it('signs the tab out once the password has changed', async () => {
+    render(<App />)
+    await signIn()
+    await screen.findByRole('link', { name: 'Inbox' })
+    go(`/#/reset-password?token=${TOKEN}`)
+    await heading('Choose a new password')
+    await setPassword()
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await heading('Welcome back')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(callsTo('/api/v1/auth/logout')).toHaveLength(1)
+  })
+
+  it('shows a damaged link too, and asking for a new one signs the tab out', async () => {
+    render(<App />)
+    await signIn()
+    await screen.findByRole('link', { name: 'Inbox' })
+    go('/#/reset-password?token=broken')
+    await heading('This link won’t work')
+    await userEvent.click(screen.getByRole('button', { name: 'Get a new link' }))
+    await heading('Reset password')
+    expect(callsTo('/api/v1/auth/logout')).toHaveLength(1)
+  })
+})
+
+describe('signed-in navigation', () => {
+  it('moves between the inbox, a claim section and the account', async () => {
+    render(<App />)
+    await signIn()
+    const inbox = await screen.findByRole('link', { name: 'Inbox' })
+    expect(inbox.getAttribute('aria-current')).toBeNull()
+
+    await userEvent.click(inbox)
+    await heading('Inbox')
+    await screen.findByText('Claim CLM-1 was approved.')
+    expect(screen.getByRole('link', { name: 'Inbox' }).getAttribute('aria-current')).toBe('page')
+    expect(callsTo('/api/v1/notifications')).toMatchObject([
+      { path: '/api/v1/notifications?page=0&size=20', auth: 'Bearer access' },
+    ])
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }))
+    expect(nav.getAllByRole('link').filter((item) => item.hasAttribute('aria-current'))).toHaveLength(0)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    await waitFor(() => expect(callsTo('/api/v1/notifications')).toHaveLength(2))
+
+    await userEvent.click(await screen.findByRole('link', { name: 'View claims' }))
+    await heading('Claims')
+    await userEvent.click(screen.getByRole('link', { name: 'Your account' }))
+    await heading('Account')
+    expect(screen.getByRole('link', { name: 'Your account' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Inbox' }).getAttribute('aria-current')).toBeNull()
+  })
+
+  it('gives staff their workspace, without an inbox', async () => {
+    account.user = ADJUSTER
+    render(<App />)
+    await signIn()
+    await screen.findByRole('link', { name: 'Miale staff, claims queue' })
+    go('/#/inbox')
+    expect(screen.queryByRole('link', { name: 'Inbox' })).toBeNull()
+    expect(callsTo('/api/v1/notifications')).toHaveLength(0)
+  })
+})

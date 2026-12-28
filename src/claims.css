@@ -1,0 +1,152 @@
+/* Filing and following up a claim. Builds on dashboard.css. */
+.dash-field select,
+.dash-field textarea {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid #81928a;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.dash-field select {
+  height: 52px;
+  padding: 0 12px;
+}
+.dash-field textarea {
+  min-height: 132px;
+  padding: 12px 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.dash .dash-field input[type='file'] {
+  height: auto;
+  min-height: 52px;
+  padding: 9px;
+  font-size: 14px;
+}
+.dash-field input[type='file']::file-selector-button {
+  min-height: 32px;
+  margin-right: 12px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: #eaf0e6;
+  color: var(--pine);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dash select[aria-invalid='true'],
+.dash textarea[aria-invalid='true'] {
+  border-color: var(--clay);
+}
+.claim-tags {
+  display: grid;
+  gap: 10px;
+}
+.claim-tags > legend {
+  padding: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.dash .claim-tags > .dash-hint {
+  margin: 0;
+}
+.claim-step {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+  max-width: 720px;
+  margin: 0;
+}
+section.claim-step {
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+}
+.claim-step > * {
+  min-width: 0;
+}
+.claim-step > ul,
+.claim-step > .claim-step,
+.claim-step > .claim-upload,
+.claim-step > .dash-loading {
+  width: 100%;
+}
+.claim-step .dash-section-head {
+  margin-bottom: 0;
+}
+.dash .claim-step .dash-button,
+.dash .claim-step .dash-actions {
+  margin-top: 0;
+}
+.claim-step .dash-bullets {
+  margin: 8px 0 0;
+}
+.claim-upload {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  margin: 0;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.claim-upload > .dash-pair {
+  width: 100%;
+  align-items: start;
+}
+.dash .claim-upload .dash-hint {
+  margin: 0;
+}
+.claim-upload [role='status']:empty {
+  display: none;
+}
+.dash-checks .claim-missing,
+.dash-checks .claim-missing svg {
+  color: #6b430a;
+}
+.claim-notice {
+  padding: 18px 22px;
+  border-radius: 14px;
+  background: #d9ebdc;
+  color: #14513f;
+}
+.claim-notice-bad {
+  background: #ffede4;
+  color: var(--clay);
+}
+.claim-notice p {
+  margin-top: 5px;
+}
+.claim-warning {
+  padding: 18px 22px;
+  border-radius: 14px;
+  background: #fae6c3;
+  color: #6b430a;
+}
+.dash .claim-withdraw {
+  min-height: 44px;
+  color: var(--clay);
+}
+.dash .dash-button.claim-danger,
+.dash .dash-button.claim-danger:hover {
+  background: var(--clay);
+}
+/* An empty live region should not add a gap to the page. */
+.dash-main > [role='status']:empty {
+  display: none;
+}
+@media (max-width: 720px) {
+  .dash .claim-step .dash-button,
+  .dash .claim-step .dash-plain {
+    justify-content: center;
+    width: 100%;
+  }
+  .claim-upload {
+    padding: 18px;
+  }
+}

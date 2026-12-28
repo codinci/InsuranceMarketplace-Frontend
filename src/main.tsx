@@ -14,16 +14,24 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/fraunces'
+import { ForgotPassword, ResetPassword, useResetToken } from './account-services-pages'
 import { login, register, logout, subscribe, type User } from './auth'
 import './style.css'
 import Dashboard from './Dashboard'
+import StaffDashboard from './staff-dashboard'
+import { isStaff } from './staff-data'
 
-function App() {
+export function App() {
   const [join, setJoin] = useState(false)
   const [user, setUser] = useState<User | null>(null)
   const [visible, show] = useState(false)
   const [busy, wait] = useState(false)
   const [error, warn] = useState('')
+  const [forgot, setForgot] = useState(false)
+  // An empty token is a damaged link, so compare with undefined.
+  const [resetToken, clearResetToken] = useResetToken()
+  const resetting = resetToken !== undefined
+  const recovering = resetting || forgot
   const [info, setInfo] = useState('Sign-in help')
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -33,6 +41,7 @@ function App() {
       subscribe((next) => {
         setUser(next)
         setJoin(false)
+        setForgot(false)
         show(false)
         warn(
           !next && !ending.current
@@ -45,18 +54,34 @@ function App() {
   )
   useEffect(() => {
     document.title =
-      (user?.roles.includes('CUSTOMER')
-        ? 'Dashboard'
-        : user
-          ? 'Account'
-          : join
-            ? 'Create account'
-            : 'Sign in') + ' | Miale'
+      (recovering
+        ? 'Reset password'
+        : user?.roles.includes('CUSTOMER')
+          ? 'Dashboard'
+          : user && isStaff(user)
+            ? 'Staff workspace'
+            : user
+              ? 'Account'
+              : join
+                ? 'Create account'
+                : 'Sign in') + ' | Miale'
     heading.current?.focus({ preventScroll: true })
-  }, [user, join])
+  }, [user, join, recovering])
   function open(topic: string) {
     setInfo(topic)
     dialog.current?.showModal()
+  }
+  function signOut() {
+    ending.current = true
+    void logout()
+  }
+  function leaveReset(again: boolean) {
+    clearResetToken()
+    setJoin(false)
+    warn('')
+    // A session from before the reset cannot be renewed. Signing out also closes the request screen.
+    if (user) signOut()
+    setForgot(again)
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -91,16 +116,12 @@ function App() {
       wait(false)
     }
   }
-  if (user?.roles.includes('CUSTOMER')) {
-    return (
-      <Dashboard
-        user={user}
-        onLogout={() => {
-          ending.current = true
-          void logout()
-        }}
-      />
-    )
+  // A reset link comes before a session that is open in this tab.
+  if (!resetting && user?.roles.includes('CUSTOMER')) {
+    return <Dashboard user={user} onLogout={signOut} />
+  }
+  if (!resetting && user && isStaff(user)) {
+    return <StaffDashboard user={user} onLogout={signOut} />
   }
   return (
     <main>
@@ -118,9 +139,33 @@ function App() {
         <div className="center">
           <div
             className="content"
-            key={user ? 'account' : join ? 'join' : 'login'}
+            key={
+              resetting
+                ? 'reset'
+                : user
+                  ? 'account'
+                  : forgot
+                    ? 'forgot'
+                    : join
+                      ? 'join'
+                      : 'login'
+            }
           >
-            {user ? (
+            {resetToken !== undefined ? (
+              <ResetPassword
+                key={resetToken}
+                token={resetToken}
+                onDone={() => leaveReset(false)}
+                onAgain={() => leaveReset(true)}
+                onCancel={() => {
+                  clearResetToken()
+                  setForgot(false)
+                }}
+                cancelText={user ? 'Back to your account' : undefined}
+              />
+            ) : forgot && !user ? (
+              <ForgotPassword onBack={() => setForgot(false)} />
+            ) : user ? (
               <>
                 <ShieldCheck size={42} />
                 <h1 ref={heading} tabIndex={-1}>
@@ -134,13 +179,7 @@ function App() {
                   <br />
                   {user.email}
                 </div>
-                <button
-                  className="primary"
-                  onClick={() => {
-                    ending.current = true
-                    void logout()
-                  }}
-                >
+                <button className="primary" onClick={signOut}>
                   Sign out <LogOut size={18} />
                 </button>
               </>
@@ -207,7 +246,22 @@ function App() {
                       {visible ? <EyeOff /> : <Eye />}
                     </button>
                   </div>
-                  {join && <small>Use 12–72 characters.</small>}
+                  {join ? (
+                    <small>Use 12–72 characters.</small>
+                  ) : (
+                    <button
+                      type="button"
+                      className="recovery-link"
+                      disabled={busy}
+                      onClick={() => {
+                        warn('')
+                        show(false)
+                        setForgot(true)
+                      }}
+                    >
+                      Forgot password?
+                    </button>
+                  )}
                   {error && (
                     <div className="error" role="alert">
                       <CircleAlert size={18} />
@@ -271,8 +325,9 @@ function App() {
             </p>
             <p>
               If you’ve tried several times, wait a few minutes before
-              signing in again. Password resets aren’t available in this
-              demo.
+              signing in again. If you’ve forgotten your password, choose
+              Forgot password? on the sign-in form. Staff should ask their
+              administrator.
             </p>
           </>
         ) : (
@@ -292,4 +347,5 @@ function App() {
     </main>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+const root = document.getElementById('root')
+if (root) createRoot(root).render(<App />)

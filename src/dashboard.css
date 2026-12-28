@@ -712,6 +712,221 @@
   font-size: 14px;
 }
 
+/* Forms */
+.dash .dash-form {
+  display: grid;
+  gap: 34px;
+  max-width: 720px;
+  margin: 0;
+}
+.dash section > .dash-form {
+  gap: 22px;
+  margin-top: 20px;
+}
+.dash-form > section {
+  display: grid;
+  gap: 22px;
+}
+.dash-form .dash-section-head {
+  margin-bottom: 0;
+}
+.dash-field label,
+.dash-choice legend,
+.dash-person > legend {
+  padding: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.dash-field input {
+  display: block;
+  width: 100%;
+  height: 52px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border: 1px solid #81928a;
+  border-radius: 10px;
+  background: #fff;
+}
+.dash-field input[type='date'] {
+  max-width: 230px;
+}
+.dash input[aria-invalid='true'] {
+  border-color: var(--clay);
+}
+.dash-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.dash-hint {
+  display: block;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.dash .dash-hint a,
+.dash .dash-main p > a:not(.dash-link) {
+  color: var(--leaf);
+}
+.dash-field-error {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.4;
+  color: var(--clay);
+}
+.dash-field-error svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.dash fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.dash-choice > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.dash-choice label,
+.dash-check label {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.dash-choice label {
+  min-width: 130px;
+  padding: 13px 16px;
+  border: 1px solid #81928a;
+  border-radius: 10px;
+  background: #fff;
+}
+.dash-choice label:hover {
+  border-color: var(--leaf);
+}
+.dash-choice label:has(:checked) {
+  border-color: var(--pine);
+  background: #eaf0e6;
+  box-shadow: inset 0 0 0 1px var(--pine);
+}
+.dash-choice[aria-invalid='true'] label {
+  border-color: var(--clay);
+}
+.dash-choice small {
+  margin: 3px 0 0;
+  font-size: 13px;
+  font-weight: 450;
+}
+.dash input[type='radio'],
+.dash input[type='checkbox'] {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--pine);
+}
+.dash-check label {
+  min-height: 32px;
+}
+.dash-check .dash-hint,
+.dash-check .dash-field-error {
+  margin: 2px 0 0 31px;
+}
+.dash .dash-person {
+  display: grid;
+  gap: 18px;
+  padding: 20px 22px 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+/* Floated, so the legend sits inside the box and not across its border. */
+.dash-person > legend {
+  float: left;
+  width: 100%;
+  font-size: 16px;
+}
+.dash-person > .dash-link {
+  justify-self: start;
+  min-height: 44px;
+}
+.dash .dash-included {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  max-width: none;
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
+}
+.dash-included strong {
+  color: var(--ink);
+}
+.dash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+  outline: none;
+}
+.dash-actions > p {
+  flex: 1 1 260px;
+  font-size: 14px;
+}
+.dash .dash-actions .dash-button,
+.dash .dash-head-row .dash-button {
+  align-self: center;
+  margin-top: 0;
+}
+.dash .dash-head-row .dash-button {
+  margin-left: auto;
+}
+.dash .dash-plain {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--pine);
+  border-radius: 12px;
+  background: #fff;
+}
+.dash .dash-reason .dash-actions {
+  margin-top: 20px;
+}
+.dash .dash-price {
+  color: white;
+  font-size: 16px;
+}
+.dash-price strong {
+  font: 520 30px 'Fraunces Variable', Georgia, serif;
+}
+.dash .dash-due {
+  background: #fae6c3;
+  color: #6b430a;
+}
+.dash-pay {
+  display: grid;
+  gap: 22px;
+}
+.dash .dash-pay .dash-button {
+  justify-self: start;
+  margin-top: 0;
+}
+.dash .dash-test {
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: #f1f1e6;
+  font-size: 15px;
+}
+
 /* Notices, loading, errors and empty states */
 .dash .dash-notice {
   display: flex;
@@ -826,6 +1041,20 @@
   .dash-columns {
     grid-template-columns: minmax(0, 1fr);
   }
+  .dash-choice > div {
+    display: grid;
+  }
+  .dash .dash-person {
+    padding: 18px;
+  }
+  .dash .dash-form .dash-button,
+  .dash .dash-pay .dash-button {
+    justify-content: center;
+    width: 100%;
+  }
+  .dash .dash-head-row .dash-button {
+    margin-left: 0;
+  }
   .dash .dash-main {
     padding-inline: 18px;
   }
@@ -838,6 +1067,9 @@
   .dash .dash-main {
     padding-top: 18px;
     gap: 28px;
+  }
+  .dash-pair {
+    grid-template-columns: minmax(0, 1fr);
   }
   .dash-head > p {
     margin-top: 10px;

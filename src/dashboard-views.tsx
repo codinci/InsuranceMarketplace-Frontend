@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ArrowRight, Check, CircleAlert, FileText, X } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { ArrowRight, Check, CircleAlert, FileText, Wallet, X } from 'lucide-react'
 import type { User } from './auth'
 import {
   claimLabel,
@@ -18,12 +18,14 @@ import {
   phaseOf,
   planName,
   policyLabel,
+  premiumOf,
   sortPolicies,
   DashboardError,
   type Api,
   type Catalogue,
   type Claim,
   type ClaimDocument,
+  type ClaimPolicy,
   type Payment,
   type Payments,
   type Plan,
@@ -34,6 +36,7 @@ import {
   type StatusChange,
 } from './dashboard-data'
 import {
+  ageLimits,
   Async,
   Benefits,
   dataOf,
@@ -45,10 +48,16 @@ import {
   PhotoCredits,
   Pill,
   PolicyCard,
+  PremiumFacts,
   SectionHead,
   Terms,
   type Resource,
 } from './dashboard-parts'
+import { paymentHref } from './servicing'
+import { CancelEntry } from './servicing-cancel'
+import { ComparePicker } from './servicing-compare'
+import { PartialHistory } from './servicing-payment'
+import { checkText, claimWindow, stepNote } from './claims'
 
 /* ---------- Lists ---------- */
 
@@ -78,7 +87,7 @@ export function PaymentList({ payments }: { payments: Payment[] }) {
     <ul className="dash-list">
       {payments.map((payment) => (
         <li key={payment.id}>
-          <a href={link(payment.referenceType === 'CLAIM' ? 'claims' : 'policies', payment.referenceId)}>
+          <a href={paymentHref(payment)}>
             <div>
               <strong>{paymentKind(payment)}</strong>
               <span>
@@ -129,7 +138,7 @@ export function PlanGrid({ plans, catalogue }: { plans: Plan[]; catalogue: Catal
   )
 }
 
-const QUOTE_NOTE = 'Prices depend on who you cover and come from a quote. You can’t request a quote in this app yet.'
+const QUOTE_NOTE = 'Prices depend on who you cover. Open a plan to see its benefits and get your price.'
 
 /* ---------- Overview ---------- */
 
@@ -148,16 +157,28 @@ export type OverviewProps = {
 export function Overview(props: OverviewProps) {
   const { user, policies, claims, payments, catalogue, day } = props
   const owned = dataOf(policies)
-  const intro = owned
-    ? headline(user.firstName, owned, day)
-    : { title: `Hello, ${user.firstName}.`, text: undefined }
   const sorted = sortPolicies(owned ?? [], day)
   const selected = sorted.find((policy) => policy.id === props.selectedId) ?? sorted[0]
+  const intro = owned
+    ? headline(user.firstName, selected && sorted.length > 1 ? [selected] : owned, day)
+    : { title: `Hello, ${user.firstName}.`, text: undefined }
   const waiting = dataOf(claims)?.filter((claim) => claim.status === 'INFO_REQUESTED') ?? []
   const isNew = owned?.length === 0
+  const unpaid = sorted.filter((policy) => phaseOf(policy, day) === 'pending')
   return (
     <>
       <PageHead title={intro.title} text={intro.text} />
+      {unpaid.map((policy) => (
+        <a key={policy.id} className="dash-notice dash-due" href={link('policies', policy.id, 'pay')}>
+          <Wallet size={20} aria-hidden="true" />
+          <span>
+            {premiumOf(dataOf(payments), policy.id)?.status === 'SUCCEEDED'
+              ? `Payment received. We are confirming ${planName(policy, dataOf(catalogue))}, ${policy.policyNumber}`
+              : `Pay ${money(policy.annualPremium, policy.currency)} for ${planName(policy, dataOf(catalogue))}, ${policy.policyNumber}`}
+          </span>
+          <ArrowRight size={18} aria-hidden="true" />
+        </a>
+      ))}
       {waiting.map((claim) => (
         <a key={claim.id} className="dash-notice" href={link('claims', claim.id)}>
           <CircleAlert size={20} aria-hidden="true" />
@@ -333,12 +354,40 @@ export function PolicyPage(props: {
         {(policy) => {
           const currency = policy.premium?.currency ?? policy.termsSnapshot?.currency ?? 'KES'
           const terms = policy.termsSnapshot
+          const claimable = claimWindow(
+            {
+              status: policy.status,
+              coverStart: policy.startDate,
+              coverEnd: policy.endDate,
+              cancelEffectiveDate: policy.cancelEffectiveDate,
+              filingDeadlineDays: terms?.filingDeadlineDays,
+            },
+            day,
+          )
           const summary = { ...policy, annualPremium: policy.premium?.annualPremium ?? null, currency }
           return (
             <>
               <div className="dash-feature">
                 <PolicyCard policy={summary} detail={detail} catalogue={catalogue} day={day} onPage />
                 <div className="dash-beside">
+                  {phaseOf(policy, day) === 'pending' &&
+                    (premiumOf(dataOf(payments), policy.id)?.status === 'SUCCEEDED' ? (
+                      <section>
+                        <SectionHead title="Payment received" />
+                        <p>We are confirming your policy. There is no need to pay again.</p>
+                        <a className="dash-button" href={link('policies', policy.id, 'pay')}>
+                          Check the status
+                        </a>
+                      </section>
+                    ) : (
+                      <section>
+                        <SectionHead title="Premium due" />
+                        <p>Pay to confirm this policy. Unpaid policies are cancelled when the payment window closes.</p>
+                        <a className="dash-button" href={link('policies', policy.id, 'pay')}>
+                          Pay premium <ArrowRight size={18} aria-hidden="true" />
+                        </a>
+                      </section>
+                    ))}
                   <section>
                     <SectionHead title="Insured members" />
                     <Members members={policy.members} />
@@ -346,20 +395,13 @@ export function PolicyPage(props: {
                   {policy.premium && (
                     <section>
                       <SectionHead title="Your premium" />
-                      <Facts
-                        items={[
-                          ...policy.premium.modules.map((line) => [humanise(line.module), money(line.amount, currency)] as [string, string]),
-                          ...[...(policy.premium.adjustments ?? []), ...(policy.premium.levies ?? [])].map(
-                            (line) => [humanise(line.code), money(line.amount, currency)] as [string, string],
-                          ),
-                          ['Total a year', <strong>{money(policy.premium.annualPremium, currency)}</strong>],
-                          ...(policy.refundAmount != null
-                            ? [['Refund', money(policy.refundAmount, currency)] as [string, string]]
-                            : []),
-                        ]}
+                      <PremiumFacts
+                        premium={policy.premium}
+                        more={policy.refundAmount != null ? [['Refund', money(policy.refundAmount, currency)]] : []}
                       />
                     </section>
                   )}
+                  <CancelEntry policy={policy} day={day} />
                 </div>
               </div>
               {!!terms?.modules.length && (
@@ -379,11 +421,22 @@ export function PolicyPage(props: {
               {terms && <Terms {...terms} />}
               <div className="dash-columns">
                 <section>
-                  <SectionHead title="Claims on this policy" />
+                  <SectionHead
+                    title="Claims on this policy"
+                    href={claimable ? link('policies', policy.id, 'claim') : undefined}
+                    more="Start a claim"
+                  />
                   <Async resource={claims} what="claims">
                     {(items) => {
                       const own = items.filter((claim) => claim.policyId === policy.id)
-                      return own.length ? <ClaimList claims={own} /> : <p>No claims on this policy.</p>
+                      return own.length ? (
+                        <ClaimList claims={own} />
+                      ) : (
+                        <p>
+                          No claims on this policy.
+                          {phaseOf(policy, day) === 'upcoming' && ` You can claim once cover starts on ${formatDate(policy.startDate)}.`}
+                        </p>
+                      )
                     }}
                   </Async>
                 </section>
@@ -414,7 +467,11 @@ export function ClaimsPage({ claims }: { claims: Resource<Claim[]> }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All')
   return (
     <>
-      <PageHead title="Claims" text="Follow each claim from submission to payout." />
+      <PageHead title="Claims" text="Start a claim, finish a draft, or follow one from submission to payout.">
+        <a className="dash-button" href={link('claims', undefined, 'new')}>
+          Start a claim <ArrowRight size={18} aria-hidden="true" />
+        </a>
+      </PageHead>
       <Async resource={claims} what="your claims" rows={4}>
         {(items) => {
           if (!items.length) return <Empty title="No claims yet">Claims on your policies will appear here with their progress.</Empty>
@@ -441,8 +498,13 @@ export function ClaimPage(props: {
   claim: Resource<Claim>
   history: Resource<StatusChange[]>
   documents: Resource<ClaimDocument[]>
-  policy?: PolicyDetail
+  policy?: Pick<PolicyDetail | ClaimPolicy, 'members' | 'policyNumber'>
   documentUrl: Api['documentUrl']
+  /** What just happened, or what the customer has to do before anything else. */
+  above?: ReactNode
+  below?: ReactNode
+  /** The page lists the documents beside its own upload form instead. */
+  ownDocuments?: boolean
 }) {
   const loaded = dataOf(props.claim)
   return (
@@ -453,9 +515,12 @@ export function ClaimPage(props: {
       <Async resource={props.claim} what="this claim" rows={5}>
         {(claim) => {
           const member = props.policy?.members.find((entry) => entry.memberNumber === claim.memberId)
-          const reason = claim.rejectionReason ?? claim.decisionReason
+          // The reviewer's own words come first. A rejection code only names the check that failed.
+          const reason = claim.decisionReason ?? (claim.rejectionReason && checkText(claim, claim.rejectionReason))
+          const asked = ['INFO_REQUESTED', 'UNDER_REVIEW'].includes(claim.status)
           return (
             <>
+              {props.above}
               <div className="dash-amounts">
                 <div>
                   <span>Claimed</span>
@@ -470,7 +535,7 @@ export function ClaimPage(props: {
               </div>
               {reason && (
                 <div className="dash-reason">
-                  <strong>Reason for the decision</strong>
+                  <strong>{asked ? 'What your insurer asked for' : 'Reason for the decision'}</strong>
                   <p>{reason}</p>
                 </div>
               )}
@@ -484,6 +549,10 @@ export function ClaimPage(props: {
                       ['Date of incident', formatDate(claim.incidentDate)],
                       ...(claim.providerName ? [['Provider', claim.providerName] as [string, string]] : []),
                       ...(claim.cause ? [['Cause', humanise(claim.cause)] as [string, string]] : []),
+                      ...(claim.surgical != null ? [['Surgery', claim.surgical ? 'Yes' : 'No'] as [string, string]] : []),
+                      ...(claim.conditionTags?.length
+                        ? [['Conditions', claim.conditionTags.map(humanise).join(', ')] as [string, string]]
+                        : []),
                       [
                         'Policy',
                         <a href={link('policies', claim.policyId)}>{props.policy?.policyNumber ?? 'View policy'}</a>,
@@ -500,7 +569,7 @@ export function ClaimPage(props: {
                             {check.result === 'PASS' ? <Check size={17} aria-hidden="true" /> : <X size={17} aria-hidden="true" />}
                             <span>
                               <span className="dash-sr">{check.result === 'PASS' ? 'Passed: ' : 'Not passed: '}</span>
-                              {check.detail ?? humanise(check.ruleCode)}
+                              {checkText(claim, check.ruleCode)}
                             </span>
                           </li>
                         ))}
@@ -518,7 +587,7 @@ export function ClaimPage(props: {
                             <li key={step.changedAt + i}>
                               <strong>{claimLabel(step.to).text}</strong>
                               <span>{formatDate(step.changedAt)}</span>
-                              {step.reason && <p>{step.reason}</p>}
+                              {stepNote(claim, step) && <p>{stepNote(claim, step)}</p>}
                             </li>
                           ))}
                         </ol>
@@ -527,27 +596,38 @@ export function ClaimPage(props: {
                       )
                     }
                   </Async>
-                  <h3>Documents</h3>
-                  <Async resource={props.documents} what="documents" rows={2}>
-                    {(items) =>
-                      items.length ? (
-                        <ul className="dash-docs">
-                          {items.map((item) => (
-                            <DocumentRow key={item.id} item={item} open={() => props.documentUrl(claim.id, item.id)} />
-                          ))}
-                        </ul>
-                      ) : (
-                        <p>No documents attached.</p>
-                      )
-                    }
-                  </Async>
+                  {!props.ownDocuments && (
+                    <>
+                      <h3>Documents</h3>
+                      <DocumentList documents={props.documents} open={(documentId) => props.documentUrl(claim.id, documentId)} />
+                    </>
+                  )}
                 </section>
               </div>
+              {props.below}
             </>
           )
         }}
       </Async>
     </>
+  )
+}
+
+export function DocumentList(props: { documents: Resource<ClaimDocument[]>; open: (documentId: string) => Promise<string> }) {
+  return (
+    <Async resource={props.documents} what="documents" rows={2}>
+      {(items) =>
+        items.length ? (
+          <ul className="dash-docs">
+            {items.map((item) => (
+              <DocumentRow key={item.id} item={item} open={() => props.open(item.id)} />
+            ))}
+          </ul>
+        ) : (
+          <p>No documents attached.</p>
+        )
+      }
+    </Async>
   )
 }
 
@@ -601,7 +681,7 @@ export function PaymentsPage({ payments }: { payments: Resource<Payments> }) {
             ) : (
               <Empty title="No payments yet">Premiums, claim payouts and refunds will appear here.</Empty>
             )}
-            {partial && <p>Only payments for your most relevant policies and claims are shown.</p>}
+            {partial && <PartialHistory />}
           </>
         )}
       </Async>
@@ -634,6 +714,7 @@ export function PlansPage({ catalogue }: { catalogue: Resource<Catalogue> }) {
                 {count(shown.length, 'plan')} shown
               </p>
               <PlanGrid plans={shown} catalogue={data} />
+              <ComparePicker catalogue={data} />
             </>
           )
         }}
@@ -641,8 +722,6 @@ export function PlansPage({ catalogue }: { catalogue: Resource<Catalogue> }) {
     </>
   )
 }
-
-const ages = (range: { min: number; max: number }) => `${range.min} to ${range.max} years`
 
 export function PlanPage({ plan }: { plan: Resource<PlanDetail> }) {
   const loaded = dataOf(plan)
@@ -652,19 +731,19 @@ export function PlanPage({ plan }: { plan: Resource<PlanDetail> }) {
         title={loaded?.name ?? 'Plan'}
         text={loaded && <InsurerTag code={loaded.insurerCode} name={loaded.insurerName} />}
         back={{ href: link('plans'), text: 'All plans' }}
-      />
+      >
+        {loaded && (
+          <a className="dash-button" href={link('plans', loaded.id, 'quote')}>
+            Get a quote <ArrowRight size={18} aria-hidden="true" />
+          </a>
+        )}
+      </PageHead>
       <Async resource={plan} what="this plan" rows={6}>
         {(data) => {
           const who = data.eligibility
           const facts: [string, string][] = []
           if (who?.coverTypes?.length) facts.push(['Cover for', who.coverTypes.map(humanise).join(' or ')])
-          if (who?.principalAge) facts.push(['Main member', ages(who.principalAge)])
-          if (who?.spouseAge) facts.push(['Spouse', ages(who.spouseAge)])
-          if (who?.childAge) {
-            const student = who.childAge.maxIfStudent
-            facts.push(['Children', ages(who.childAge) + (student != null ? `, or ${student} if a student` : '')])
-          }
-          if (who?.maxChildren != null) facts.push(['Most children', String(who.maxChildren)])
+          if (who) facts.push(...ageLimits(who))
           return (
             <>
               {facts.length > 0 && (
@@ -694,7 +773,11 @@ export function PlanPage({ plan }: { plan: Resource<PlanDetail> }) {
                 </section>
               ))}
               <Terms {...data} />
-              <p>{QUOTE_NOTE}</p>
+              <div className="dash-actions">
+                <a className="dash-button" href={link('plans', data.id, 'quote')}>
+                  Get a quote <ArrowRight size={18} aria-hidden="true" />
+                </a>
+              </div>
               <PhotoCredits codes={[data.insurerCode]} />
             </>
           )
@@ -727,16 +810,27 @@ export function AccountPage(props: { user: User; profile: Resource<Profile | nul
           <Async resource={props.profile} what="your profile">
             {(profile) =>
               profile ? (
-                <Facts
-                  items={[
-                    ['Name', `${profile.firstName} ${profile.lastName}`],
-                    ['Date of birth', formatDate(profile.dateOfBirth)],
-                    ['National ID', profile.nationalIdMasked ?? 'Not set'],
-                    ['Phone', profile.phone ?? 'Not set'],
-                  ]}
-                />
+                <>
+                  <Facts
+                    items={[
+                      ['Name', `${profile.firstName} ${profile.lastName}`],
+                      ['Date of birth', formatDate(profile.dateOfBirth)],
+                      ['Sex', humanise(profile.sex) || 'Not set'],
+                      ['National ID', profile.nationalIdMasked ?? 'Not set'],
+                      ['Phone', profile.phone ?? 'Not set'],
+                    ]}
+                  />
+                  <a className="dash-button" href={link('account', undefined, 'edit')}>
+                    Edit profile
+                  </a>
+                </>
               ) : (
-                <Empty title="No profile yet">Insurers use a profile to issue a policy. You haven’t added one.</Empty>
+                <>
+                  <Empty title="No profile yet">Insurers need your details to issue a policy in your name.</Empty>
+                  <a className="dash-button" href={link('account', undefined, 'edit')}>
+                    Add your profile
+                  </a>
+                </>
               )
             }
           </Async>
