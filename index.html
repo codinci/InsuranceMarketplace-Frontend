@@ -18,8 +18,10 @@
     <link rel="preload" as="image" fetchpriority="high" href="/src/assets/maasai-mara.avif" media="(min-width: 800.1px)" />
     <script>
       // The build draws the sign-in form into this page. Until the app takes it over, keep an early press for the
-      // app to send, and do not show the form to someone who opened a password reset link.
-      if (/^#\/reset-password/.test(location.hash)) document.documentElement.className = 'elsewhere'
+      // app to send, and do not show the form to someone who opened a password reset link or is signed in (auth.ts).
+      let mark
+      try { mark = localStorage.getItem('miale.session') } catch {}
+      if (/^#\/reset-password/.test(location.hash) || (mark && mark !== 'ending')) document.documentElement.className = 'elsewhere'
       addEventListener('submit', (window.earlySubmit = (event) => {
         event.preventDefault()
         window.earlySubmit.form = event.target

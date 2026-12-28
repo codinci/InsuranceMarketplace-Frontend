@@ -129,3 +129,24 @@ Recovery is disabled by default. The optional demo mailbox is local and has no p
 
 - The backend smoke and load stage passed on a separate Compose project with isolated host ports. The suite exercised claim decisions, payout and refund retries, expiry, reconciliation, notification access restrictions and disabled recovery. For 200 requests at concurrency 20, 112 succeeded and 88 were rate-limited as expected. No server or connection errors occurred. The 95th percentile was 22 ms against a 1,000 ms budget. This measures the local insurer listing endpoint only.
 - The local browser demo uses Mailpit on loopback port 18025 for reset testing. It contains fictional accounts only. The temporary smoke environment and its data volumes were removed. No production deployment or external email occurred.
+
+## Fewer requests and sessions that survive a reload | 28 December 2026
+
+Three backend changes, each on its own branch, replace work the app did itself. The app needs all three.
+
+| Page or action | Before | Now |
+| --- | --- | --- |
+| Payment history | One request for each policy and claim: up to 8 on the overview, and up to 30 at a time on Payments. | One request per 100 payments, `GET /api/v1/payments/mine`. |
+| Plan catalogue | The insurers, then one request for each insurer. | The insurers and all plans side by side, `GET /api/v1/insurers` and `GET /api/v1/plans`. |
+| Reloading the page | Signed the customer out. | `POST /api/v1/auth/session/refresh`, then the account and the page. |
+| Refresh token | In the page's memory, sent in request bodies. | In an `HttpOnly` cookie that only the session endpoints receive. |
+
+**To verify by hand**, with fictional accounts and the browser's network panel open:
+
+1. Sign in as a customer with several policies. The overview asks for payments once. Payments lists premiums, payouts and refunds, newest first, and an unpaid premium still shows as owed.
+2. Open the plan list. There are two requests, whatever the number of insurers. Comparing two plans still works.
+3. Reload on a policy. The same policy opens without a sign-in form in between. Under Application, the `refresh_session` cookie is marked HttpOnly, and Local Storage holds only `miale.session`.
+4. Open a second tab, then sign out in the first. The second returns to sign-in. A reload of either stays there.
+5. Go offline, sign out, go online again. The network panel shows `DELETE /api/v1/auth/session`.
+
+**Limits.** Tabs share one session, so two people cannot use two accounts in one browser profile. Unfinished forms are still lost on a reload. A browser that blocks storage signs out on a reload, as before. An access token that was already issued works until it expires, at most 15 minutes after a sign-out.

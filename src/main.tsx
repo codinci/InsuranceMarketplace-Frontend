@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import './fonts.css'
 import { ForgotPassword, ResetPassword, useResetToken } from './account-services-pages'
-import { isStaff, login, readEarly, register, logout, subscribe, type User } from './auth'
+import { canRestore, isStaff, login, readEarly, register, logout, restore, subscribe, type User } from './auth'
 import { Brand } from './brand'
 import { firstReads } from './first-reads'
 import { page, PageBoundary } from './page-loader'
@@ -28,6 +28,8 @@ const Opening = () => (
 export function App() {
   const [join, setJoin] = useState(false)
   const [user, setUser] = useState<User | null>(null)
+  // A reload: the session of before is being reopened.
+  const [opening, setOpening] = useState(canRestore)
   const [visible, show] = useState(false)
   const [busy, wait] = useState(false)
   const [error, warn] = useState('')
@@ -58,6 +60,12 @@ export function App() {
     [],
   )
   useEffect(() => {
+    if (opening) void Dashboard.preload().catch(() => {})
+    void restore()
+      .catch((err: Error) => warn(err.message))
+      .finally(() => setOpening(false))
+  }, [])
+  useEffect(() => {
     document.title =
       (recovering
         ? 'Reset password'
@@ -67,14 +75,16 @@ export function App() {
             ? 'Staff workspace'
             : user
               ? 'Account'
-              : join
-                ? 'Create account'
-                : 'Sign in') + ' | Miale'
+              : opening
+                ? 'Opening your account'
+                : join
+                  ? 'Create account'
+                  : 'Sign in') + ' | Miale'
     // Someone may already be typing in the form that came with the page.
     const typing = !arrived.current && document.activeElement?.closest('form')
     arrived.current = true
     if (!typing) heading.current?.focus({ preventScroll: true })
-  }, [user, join, recovering])
+  }, [user, join, recovering, opening])
   function open(topic: string) {
     setInfo(topic)
     dialog.current?.showModal()
@@ -89,6 +99,7 @@ export function App() {
     warn('')
     // A session from before the reset cannot be renewed. Signing out also closes the request screen.
     if (user) signOut()
+    else if (opening) void logout()
     setForgot(again)
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -143,6 +154,7 @@ export function App() {
       </PageBoundary>
     )
   }
+  if (!resetting && !user && opening) return <Opening />
   return (
     <main>
       <section className="panel">
@@ -353,9 +365,10 @@ export function App() {
               fictional details and a unique test password.
             </p>
             <p>
-              Your session stays in this tab’s memory. Refreshing or closing
-              the page signs you out here. Use Sign out to end the session on
-              the server.
+              You stay signed in when you reload the page or open another tab.
+              Scripts on the page cannot read the cookie that keeps your
+              session. On a shared computer, use Sign out when you’re done. It
+              ends the session in every tab.
             </p>
           </>
         )}
@@ -367,7 +380,7 @@ export function App() {
 /** Takes over the sign-in form that the build put in the page, or draws the app where there is none. */
 export function start(root: HTMLElement) {
   const page = document.documentElement
-  if (page.classList.contains('elsewhere')) root.replaceChildren()
+  if (page.classList.contains('elsewhere') || canRestore()) root.replaceChildren()
   if (root.firstElementChild) hydrateRoot(root, <App />)
   else createRoot(root).render(<App />)
   page.classList.remove('elsewhere')

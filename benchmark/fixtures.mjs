@@ -98,14 +98,15 @@ export const CUSTOMERS = {
 /** Answers like the gateway: [status, body]. */
 export function answer(method, url, headers, body) {
   const { pathname: path, searchParams } = url
-  if (path === '/api/v1/auth/login') {
+  // Builds from before ADR-032 of the backend sign in at /login.
+  if (method === 'POST' && ['/api/v1/auth/session', '/api/v1/auth/login'].includes(path)) {
     const who = CUSTOMERS[JSON.parse(body).email.split('@')[0]]
     if (!who) return [401, { code: 'INVALID_CREDENTIALS' }]
     const now = Math.floor(Date.now() / 1000)
     const token = [{ alg: 'RS256', kid: 'bench' }, { iss: 'bench', sub: who.user.id, exp: now + 900, iat: now, jti: uuid(9), roles: who.user.roles }]
     return [200, { accessToken: `${token.map(b64).join('.')}.${'s'.repeat(342)}`, refreshToken: 'r'.repeat(43), tokenType: 'Bearer', expiresIn: 900 }]
   }
-  if (path === '/api/v1/auth/logout') return [204]
+  if (path === '/api/v1/auth/logout' || path === '/api/v1/auth/session') return [204]
   let who
   try {
     const { sub } = JSON.parse(Buffer.from(headers.authorization.split('.')[1], 'base64url'))

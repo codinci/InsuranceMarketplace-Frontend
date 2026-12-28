@@ -17,24 +17,34 @@ const ADJUSTER = { ...CUSTOMER, id: 's1', firstName: 'Baraka', roles: ['ADJUSTER
 /** The real session code against a small gateway. */
 let account: { user: typeof CUSTOMER | typeof ADJUSTER; password: string; used: boolean }
 let accessToken: string
-let calls: { path: string; body: any; auth: string | null }[]
+/** The server's side of the refresh cookie. */
+let cookie: boolean
+let calls: { path: string; method: string; body: any; auth: string | null }[]
+const signOuts = () => calls.filter((call) => call.method === 'DELETE')
 const callsTo = (path: string) => calls.filter((call) => call.path.startsWith(path))
 
 async function gateway(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const path = String(input)
   const body = init.body ? JSON.parse(String(init.body)) : undefined
-  calls.push({ path, body, auth: new Headers(init.headers).get('Authorization') })
+  const method = init.method ?? 'GET'
+  calls.push({ path, method, body, auth: new Headers(init.headers).get('Authorization') })
   const reply = (value: unknown, status = 200) =>
     new Response(value === undefined ? null : JSON.stringify(value), { status })
   switch (path.split('?')[0]) {
-    case '/api/v1/auth/login':
-      return body.password === account.password
-        ? reply({ accessToken, refreshToken: 'refresh', tokenType: 'Bearer', expiresIn: 900 })
-        : reply({ code: 'INVALID_CREDENTIALS' }, 401)
+    case '/api/v1/auth/session':
+      if (method === 'DELETE') {
+        cookie = false
+        return reply(undefined, 204)
+      }
+      if (body.password !== account.password) return reply({ code: 'INVALID_CREDENTIALS' }, 401)
+      cookie = true
+      return reply({ accessToken, tokenType: 'Bearer', expiresIn: 900 })
+    case '/api/v1/auth/session/refresh':
+      return cookie
+        ? reply({ accessToken, tokenType: 'Bearer', expiresIn: 900 })
+        : reply({ code: 'INVALID_REFRESH_TOKEN' }, 401)
     case '/api/v1/auth/me':
       return reply(account.user)
-    case '/api/v1/auth/logout':
-      return reply(undefined, 204)
     case '/api/v1/auth/password-reset/request':
       return reply(undefined, 202)
     case '/api/v1/auth/password-reset/confirm':
@@ -80,6 +90,8 @@ async function setPassword() {
 beforeEach(() => {
   account = { user: CUSTOMER, password: PASSWORD, used: false }
   calls = []
+  cookie = false
+  localStorage.clear()
   accessToken = 'access'
   window.history.replaceState(null, '', '/')
   vi.stubGlobal('fetch', vi.fn(gateway))
@@ -153,7 +165,7 @@ describe('a reset link in a tab that is signed in', () => {
     expect(window.location.href).not.toContain(TOKEN)
     await userEvent.click(screen.getByRole('button', { name: 'Back to your account' }))
     expect(await screen.findByRole('link', { name: landmark })).toBeTruthy()
-    expect(callsTo('/api/v1/auth/logout')).toHaveLength(0)
+    expect(signOuts()).toHaveLength(0)
   })
 
   it('signs the tab out once the password has changed', async () => {
@@ -166,7 +178,7 @@ describe('a reset link in a tab that is signed in', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     await heading('Sign in')
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(callsTo('/api/v1/auth/logout')).toHaveLength(1)
+    expect(signOuts()).toHaveLength(1)
   })
 
   it('shows a damaged link too, and asking for a new one signs the tab out', async () => {
@@ -177,7 +189,7 @@ describe('a reset link in a tab that is signed in', () => {
     await heading('This link won’t work')
     await userEvent.click(screen.getByRole('button', { name: 'Get a new link' }))
     await heading('Reset password')
-    expect(callsTo('/api/v1/auth/logout')).toHaveLength(1)
+    expect(signOuts()).toHaveLength(1)
   })
 })
 
@@ -237,6 +249,63 @@ describe('the first page after sign-in', () => {
   })
 })
 
+describe('reloading the page', () => {
+  /** A session of a page that is gone: the browser has its mark, and its cookie unless the session ended. */
+  const reload = (address = '/', alive = true) => {
+    cookie = alive
+    localStorage.setItem('miale.session', 'mark')
+    window.history.replaceState(null, '', address)
+    render(<App />)
+  }
+
+  it('returns to the page that was open, without a sign-in form in between', async () => {
+    reload('/#/inbox')
+    expect(screen.getByRole('status').textContent).toContain('Opening your account')
+    expect(screen.queryByLabelText('Password')).toBeNull()
+    await heading('Inbox')
+    await screen.findByText('Claim CLM-1 was approved.')
+    expect(callsTo('/api/v1/auth/session').map((call) => call.path)).toEqual(['/api/v1/auth/session/refresh'])
+  })
+
+  it('returns staff to their workspace', async () => {
+    account.user = ADJUSTER
+    reload()
+    expect(await screen.findByRole('link', { name: 'Miale staff, claims queue' })).toBeTruthy()
+  })
+
+  it('asks to sign in again when the session has ended', async () => {
+    reload('/', false)
+    await heading('Sign in')
+    expect(screen.getByRole('alert').textContent).toContain('Your session ended')
+    expect(document.title).toBe('Sign in | Miale')
+    await signIn()
+    expect(await screen.findByRole('link', { name: 'Inbox' })).toBeTruthy()
+  })
+
+  it('stays signed out after Sign out', async () => {
+    reload()
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    await heading('Sign in')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(cookie).toBe(false)
+    cleanup()
+    calls = []
+    render(<App />)
+    await heading('Sign in')
+    expect(calls).toHaveLength(0)
+  })
+
+  it('shows a reset link first, and a changed password ends the session', async () => {
+    reload(`/#/reset-password?token=${TOKEN}`)
+    await heading('Choose a new password')
+    await setPassword()
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await heading('Sign in')
+    expect(screen.queryByRole('link', { name: 'Inbox' })).toBeNull()
+    await waitFor(() => expect(cookie).toBe(false))
+  })
+})
+
 describe('the sign-in page drawn by the build', () => {
   let root: HTMLElement
   beforeEach(() => {
@@ -272,7 +341,15 @@ describe('the sign-in page drawn by the build', () => {
     window.earlySubmit = Object.assign((event: Event) => event.preventDefault(), { form })
     await act(() => start(root))
     expect(await screen.findByRole('link', { name: 'Inbox' })).toBeTruthy()
-    expect(callsTo('/api/v1/auth/login')).toHaveLength(1)
+    expect(callsTo('/api/v1/auth/session')).toHaveLength(1)
+  })
+
+  it('gives way to a session that is being reopened', async () => {
+    cookie = true
+    localStorage.setItem('miale.session', 'mark')
+    await act(() => start(root))
+    expect(screen.queryByLabelText('Email address')).toBeNull()
+    expect(await screen.findByRole('link', { name: 'Inbox' })).toBeTruthy()
   })
 
   it('gives way to a password reset link', async () => {
