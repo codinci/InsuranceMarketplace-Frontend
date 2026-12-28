@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { Storage } from 'happy-dom'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -215,10 +216,14 @@ const date = (input: HTMLElement, value: string) => fireEvent.input(input, { tar
 let db: ReturnType<typeof backend>['db']
 let refuse: ReturnType<typeof backend>['refuse']
 beforeEach(() => {
+  // Node 26 can expose unconfigured storage in place of the browser's.
+  vi.stubGlobal('localStorage', new Storage())
+  vi.stubGlobal('sessionStorage', new Storage())
   ;({ db, refuse } = backend())
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
 })
 afterEach(() => {
+  vi.unstubAllGlobals()
   cleanup()
   vi.useRealTimers()
   vi.restoreAllMocks()
