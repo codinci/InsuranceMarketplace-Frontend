@@ -52,7 +52,7 @@ const detail: PolicyDetail = {
           copay: null,
           requiredDocuments: null,
           children: [
-            { code: 'CHRONIC', limit: null, copay: null, requiredDocuments: ['MEDICAL_REPORT'], children: null },
+            { code: 'CHRONIC', preAuthRequired: true, limit: null, copay: null, requiredDocuments: ['MEDICAL_REPORT'], children: null },
           ],
         },
       },
@@ -198,7 +198,7 @@ it('shows premium lines, nested benefits, terms and only its own claims on a pol
       day={DAY}
     />,
   )
-  for (const text of ['Stamp duty', 'To claim: medical report', '30 days', 'Cosmetic treatment', 'aren’t shown']) {
+  for (const text of ['Stamp duty', 'Prior approval required', 'To claim: medical report', '30 days', 'Cosmetic treatment', 'aren’t shown']) {
     expect(page).toContain(text)
   }
   expect(page).toContain('#/claims/c1')

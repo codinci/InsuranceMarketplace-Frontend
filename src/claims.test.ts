@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   addedSinceRequest,
   arrived,
+  benefitNotes,
   checkFile,
   checkText,
   claimables,
@@ -256,4 +257,23 @@ it('parses claim routes', () => {
   expect(parseRoute('#/claims/new')).toEqual({ section: 'claims', action: 'new' })
   expect(parseRoute('#/claims/c1/edit')).toEqual({ section: 'claims', id: 'c1', action: 'edit' })
   expect(parseRoute('#/policies/p1/claim')).toEqual({ section: 'policies', id: 'p1', action: 'claim' })
+})
+
+it('uses the most specific co-payment and shows approval requirements from the policy', () => {
+  const sample = structuredClone(policy)
+  const root = sample.termsSnapshot!.modules[0]!.benefits!
+  root.copay = { type: 'PERCENT', value: 0.2 }
+  root.preAuthRequired = true
+  const notes = () => benefitNotes(sample, 'INPATIENT/GENERAL_INPATIENT')
+  expect(notes()).toContain('You pay 20%.')
+  expect(notes()).toContain('The policy lists a prior approval requirement.')
+  root.children![0]!.copay = { type: 'PERCENT', value: 0.1 }
+  expect(notes()).toContain('You pay 10%.')
+  expect(notes()).not.toContain('You pay 20%.')
+})
+
+it('enforces the ten condition limit for a claim', () => {
+  const tags = Array.from({ length: 11 }, (_, n) => 'TAG_' + n)
+  expect(claimErrors({ ...emptyForm(), tags }, policy, DAY).tags).toBeTruthy()
+  expect(claimErrors({ ...emptyForm(), tags: tags.slice(1) }, policy, DAY).tags).toBeUndefined()
 })

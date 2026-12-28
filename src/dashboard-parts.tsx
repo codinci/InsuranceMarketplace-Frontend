@@ -288,9 +288,15 @@ export function Members({ members }: { members: Member[] }) {
   )
 }
 
-export function Benefits({ benefit, currency }: { benefit: Benefit; currency: string }) {
+export function Benefits({ benefit, currency, inherited }: {
+  benefit: Benefit
+  currency: string
+  inherited?: Benefit['copay']
+}) {
+  const copay = benefit.copay ?? inherited ?? null
   const notes = [
-    copayText(benefit.copay, currency),
+    copayText(copay, currency),
+    benefit.preAuthRequired ? 'Prior approval required' : '',
     benefit.requiredDocuments?.length
       ? `To claim: ${benefit.requiredDocuments.map((code) => humanise(code).toLowerCase()).join(', ')}`
       : '',
@@ -305,7 +311,7 @@ export function Benefits({ benefit, currency }: { benefit: Benefit; currency: st
       {!!benefit.children?.length && (
         <ul>
           {benefit.children.map((child) => (
-            <Benefits key={child.code} benefit={child} currency={currency} />
+            <Benefits key={child.code} benefit={child} currency={currency} inherited={copay} />
           ))}
         </ul>
       )}

@@ -269,10 +269,13 @@ export function Overview(props: OverviewProps) {
           <section>
             <SectionHead title="Payments" href={link('payments')} more="All payments" />
             <Async resource={payments} what="your payments">
-              {({ items }) =>
+              {({ items, partial }) =>
                 items.length ? (
-                  <PaymentList payments={items.slice(0, 4)} />
-                ) : (
+                  <>
+                    <PaymentList payments={items.slice(0, 4)} />
+                    {partial && <PartialHistory />}
+                  </>
+                ) : partial ? <PartialHistory /> : (
                   <Empty title="No payments yet">Premiums, claim payouts and refunds will appear here.</Empty>
                 )
               }
@@ -669,7 +672,7 @@ function DocumentRow({ item, open }: { item: ClaimDocument; open: () => Promise<
 
 /* ---------- Payments, plans and account ---------- */
 
-export function PaymentsPage({ payments }: { payments: Resource<Payments> }) {
+export function PaymentsPage({ payments, onMore }: { payments: Resource<Payments>; onMore: () => void }) {
   return (
     <>
       <PageHead title="Payments" text="Premiums you pay, and payouts and refunds paid to you." />
@@ -678,10 +681,15 @@ export function PaymentsPage({ payments }: { payments: Resource<Payments> }) {
           <>
             {items.length ? (
               <PaymentList payments={items} />
-            ) : (
+            ) : partial ? null : (
               <Empty title="No payments yet">Premiums, claim payouts and refunds will appear here.</Empty>
             )}
-            {partial && <PartialHistory />}
+            {partial && (
+              <>
+                <PartialHistory />
+                <button type="button" className="dash-button" onClick={onMore}>Load more payments</button>
+              </>
+            )}
           </>
         )}
       </Async>

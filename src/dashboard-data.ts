@@ -22,6 +22,7 @@ export type Benefit = {
   code: string
   limit: Limit | null
   copay: { type: string; value: number } | null
+  preAuthRequired?: boolean
   requiredDocuments: string[] | null
   children: Benefit[] | null
 }
@@ -35,7 +36,12 @@ export type WaitingRule = {
   conditionTags?: string[] | null
   benefits?: string[] | null
 }
-export type Cancellation = { noticeDays: number | null }
+export type Cancellation = {
+  noticeDays: number | null
+  refundModel?: string | null
+  noRefundAfterMonths?: number | null
+  noRefundIfClaims?: boolean | null
+}
 export type Member = {
   memberNumber: string
   relationship: string
@@ -348,14 +354,13 @@ export function createApi(fetcher: Fetcher) {
   /** Forgets everything that buying or paying changes. */
   function forgetCover() {
     for (const key of [...cache.keys()]) {
-      if (key === 'payments' || /^\/api\/v1\/(policies|payments|quotes)/.test(key)) cache.delete(key)
+      if (/^\/api\/v1\/(policies|payments|quotes)/.test(key)) cache.delete(key)
     }
   }
 
   /** Forgets the claim list, and what one claim has paid out. */
   function forgetClaims(claimId?: string) {
     cache.delete('/api/v1/claims')
-    cache.delete('payments')
     if (claimId) cache.delete(`/api/v1/payments?referenceId=${id(claimId)}`)
   }
 
@@ -468,26 +473,29 @@ export function createApi(fetcher: Fetcher) {
         return { insurers, plans: plans.flat() }
       }),
     /** Premiums and refunds are filed under the policy id, claim payouts under the claim id. */
-    payments: () =>
-      cached('payments', async (): Promise<Payments> => {
-        const [ownPolicies, ownClaims] = await Promise.all([policies(), claims()])
-        const references = [
-          ...sortPolicies(ownPolicies, today()).map((policy) => policy.id),
-          ...ownClaims.filter((claim) => PAID_OUT.includes(claim.status)).map((claim) => claim.id),
-        ]
-        const wanted = references.slice(0, PAYMENT_LOOKUPS)
-        const items: Payment[] = []
-        for (let i = 0; i < wanted.length; i += LOOKUPS_AT_ONCE) {
-          const batch = await Promise.all(
-            wanted
-              .slice(i, i + LOOKUPS_AT_ONCE)
-              .map((reference) => get<Payment[]>(`/api/v1/payments?referenceId=${id(reference)}`)),
-          )
-          items.push(...batch.flat())
-        }
-        items.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        return { items, partial: references.length > wanted.length }
-      }),
+    paymentsFor: async (referenceId: string): Promise<Payments> => ({
+      items: await read<Payment[]>(`/api/v1/payments?referenceId=${id(referenceId)}`),
+      partial: false,
+    }),
+    async payments(limit = PAYMENT_LOOKUPS): Promise<Payments> {
+      const [ownPolicies, ownClaims] = await Promise.all([policies(), claims()])
+      const references = [
+        ...sortPolicies(ownPolicies, today()).map((policy) => policy.id),
+        ...ownClaims.filter((claim) => PAID_OUT.includes(claim.status)).map((claim) => claim.id),
+      ]
+      const wanted = references.slice(0, limit)
+      const items: Payment[] = []
+      for (let i = 0; i < wanted.length; i += LOOKUPS_AT_ONCE) {
+        const batch = await Promise.all(
+          wanted
+            .slice(i, i + LOOKUPS_AT_ONCE)
+            .map((reference) => get<Payment[]>(`/api/v1/payments?referenceId=${id(reference)}`)),
+        )
+        items.push(...batch.flat())
+      }
+      items.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      return { items, partial: references.length > wanted.length }
+    },
   }
 }
 

@@ -201,6 +201,7 @@ describe('signed-in navigation', () => {
 
     await userEvent.click(await screen.findByRole('link', { name: 'View claims' }))
     await heading('Claims')
+    await waitFor(() => expect(callsTo('/api/v1/claims?')).toHaveLength(2))
     await userEvent.click(screen.getByRole('link', { name: 'Your account' }))
     await heading('Account')
     expect(screen.getByRole('link', { name: 'Your account' }).getAttribute('aria-current')).toBe('page')

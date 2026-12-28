@@ -143,6 +143,13 @@ describe('comparison', () => {
     ])
     expect(benefitLevels(module, 'MENTAL', 'KES')).toMatchObject([{ name: 'Every level', value: { within: 'CHRONIC' } }])
   })
+  it('keeps levels separate when a nested benefit inherits different co-payments', () => {
+    const options = module.options.map((option, i) => ({
+      ...option, benefits: { ...option.benefits, copay: { type: 'FIXED', value: 100 + i } },
+    }))
+    const levels = benefitLevels({ ...module, options }, 'MENTAL', 'KES')
+    expect(levels.map((level) => level.value?.benefit.copay?.value)).toEqual([100, 101])
+  })
   it('shows which level leaves a benefit out', () => {
     const [low, high] = benefitLevels(module, 'OPTICAL', 'KES')
     expect(low!.name).toMatch(/40/)

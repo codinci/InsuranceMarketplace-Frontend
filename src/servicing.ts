@@ -93,11 +93,7 @@ export const relatedPayments = (payments: Payments, payment: Payment) =>
 
 /* ---------- Cancelling ---------- */
 
-export type CancellationTerms = Cancellation & {
-  refundModel?: string | null
-  noRefundAfterMonths?: number | null
-  noRefundIfClaims?: boolean | null
-}
+export type CancellationTerms = Cancellation
 
 /** Adds calendar months the way the server does: 31 August plus six months is the last day of February. */
 export function addMonths(day: string, months: number): string {
@@ -234,17 +230,23 @@ export type Level<T> = { name: string; value: T }
 export const limitWords = (limit: Limit | null | undefined, currency: string) =>
   limit ? limitText({ ...limit, scope: null }, currency) : ''
 
-function placed(benefits: Benefit[] | null, within: string | undefined, into: Map<string, Placed>) {
+function placed(
+  benefits: Benefit[] | null,
+  within: string | undefined,
+  into: Map<string, Placed>,
+  inherited: Benefit['copay'],
+) {
   for (const benefit of benefits ?? []) {
-    into.set(benefit.code, { benefit, within })
-    placed(benefit.children, benefit.limit ? benefit.code : within, into)
+    const copay = benefit.copay ?? inherited
+    into.set(benefit.code, { benefit: { ...benefit, copay }, within })
+    placed(benefit.children, benefit.limit ? benefit.code : within, into, copay)
   }
   return into
 }
 
 const inside = (option: Module['options'][number]) => {
   const top = option.benefits
-  return placed(top?.children ?? null, top?.limit ? top.code : undefined, new Map())
+  return placed(top?.children ?? null, top?.limit ? top.code : undefined, new Map(), top?.copay ?? null)
 }
 
 /** Names levels by their limits, because option codes mean little to a customer. */
@@ -265,7 +267,7 @@ export function moduleLevels(module: Module, currency: string): Level<Benefit | 
 export function benefitLevels(module: Module, code: string, currency: string): Level<Placed | undefined>[] {
   const names = levelNames(module, currency)
   const levels = module.options.map((option, i) => ({ name: names[i]!, value: inside(option).get(code) }))
-  const alike = new Set(levels.map(({ value }) => JSON.stringify(value && [value.benefit.limit, value.benefit.copay, value.within])))
+  const alike = new Set(levels.map(({ value }) => JSON.stringify(value && [value.benefit.limit, value.benefit.copay, value.benefit.preAuthRequired, value.within])))
   return alike.size === 1 ? [{ name: levels.length > 1 ? 'Every level' : '', value: levels[0]!.value }] : levels
 }
 

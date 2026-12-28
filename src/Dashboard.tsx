@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { Bell, FileHeart, House, LayoutGrid, LogOut, RotateCw, ShieldCheck, Wallet } from 'lucide-react'
 import { InboxPage } from './account-services-pages'
 import { authFetch, type User } from './auth'
-import { createApi, link, parseRoute, sortPolicies, today, type Api, type Route } from './dashboard-data'
+import { PAYMENT_LOOKUPS, createApi, link, parseRoute, sortPolicies, today, type Api, type Route } from './dashboard-data'
 import { dataOf, useResource } from './dashboard-parts'
 import {
   AccountPage,
@@ -49,6 +49,10 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
   const main = useRef<HTMLElement>(null)
   const hash = useSyncExternalStore(onHashChange, () => window.location.hash, () => '')
   const route = parseRoute(hash)
+  // An inbox update may refer to a payment or claim changed by another user.
+  useEffect(() => {
+    if (route.section === 'inbox') api.clear()
+  }, [api, route.section])
   // A quote belongs to the plans the customer is choosing from.
   const current = route.section === 'quotes' ? 'plans' : route.section
   // Reloading a page with a form on it would discard the answers.
@@ -103,10 +107,11 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
         </div>
       </header>
       <main className="dash-main" ref={main}>
-        <View
-          key={version}
-          {...{ api, route, user, onLogout, selectedId, select, memory, claimMemory }}
-        />
+        {route.section === 'inbox' ? (
+          <InboxPage key={version} fetcher={authFetch} />
+        ) : (
+          <View key={version} {...{ api, route, user, onLogout, selectedId, select, memory, claimMemory }} />
+        )}
         {!hasForm && (
           <div className="dash-refresh">
             <button
@@ -150,8 +155,13 @@ function View({ api, route, user, onLogout, selectedId, select, memory, claimMem
   const policies = useResource(`policies:${revision}`, api.policies)
   const claims = useResource(`claims:${revision}`, api.claims)
   const catalogue = useResource('catalogue', api.catalogue)
-  const needsPayments = section === 'overview' || section === 'payments' || (section === 'policies' && !!id && !action)
-  const payments = useResource(`payments:${needsPayments}:${revision}`, needsPayments ? api.payments : never)
+  const [paymentLimit, setPaymentLimit] = useState(PAYMENT_LOOKUPS)
+  const policyRef = section === 'policies' && !action ? id : undefined
+  const needsPayments = section === 'overview' || (section === 'payments' && !id)
+  const payments = useResource(
+    `payments:${policyRef ?? needsPayments}:${revision}:${paymentLimit}`,
+    policyRef ? () => api.paymentsFor(policyRef) : needsPayments ? () => api.payments(paymentLimit) : never,
+  )
 
   const owned = sortPolicies(dataOf(policies) ?? [], day)
   const policyId =
@@ -205,9 +215,9 @@ function View({ api, route, user, onLogout, selectedId, select, memory, claimMem
       )
     case 'payments':
       return id ? (
-        <PaymentDetailPage key={id} paymentId={id} {...{ api, payments, policies, claims }} catalogue={names} />
+        <PaymentDetailPage key={id} paymentId={id} {...{ api, policies, claims }} catalogue={names} />
       ) : (
-        <PaymentsPage payments={payments} />
+        <PaymentsPage payments={payments} onMore={() => setPaymentLimit((limit) => limit + PAYMENT_LOOKUPS)} />
       )
     case 'quotes':
       return <QuotePage key={id} {...{ user, quote, plan, profile, day, memory, api, onChanged }} catalogue={names} />
@@ -224,8 +234,6 @@ function View({ api, route, user, onLogout, selectedId, select, memory, claimMem
         return <ProfilePage {...{ user, profile, day, memory, onSaved: onChanged }} save={api.saveProfile} />
       }
       return <AccountPage user={user} profile={profile} onLogout={onLogout} />
-    case 'inbox':
-      return <InboxPage fetcher={authFetch} />
     default:
       return <Overview {...{ user, policies, claims, payments, catalogue, detail, selectedId, day }} onSelect={select} />
   }

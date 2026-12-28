@@ -37,8 +37,7 @@ describe('payment detail', () => {
     render(
       <PaymentDetailPage
         paymentId="y1"
-        api={{ paymentNow: async () => payment as Payment, unresolved: new Map(unresolved ? [['y1', { key: 'k', decline: false, from: 'PENDING' }]] : []) }}
-        payments={ready({ items: [PREMIUM, REFUND], partial })}
+        api={{ paymentsFor: async () => ({ items: [PREMIUM, REFUND], partial }), paymentNow: async () => payment as Payment, unresolved: new Map(unresolved ? [['y1', { key: 'k', decline: false, from: 'PENDING' }]] : []) }}
         policies={ready([{ ...POLICY, status, annualPremium: 12000, currency: 'KES' }])}
         claims={ready([] as Claim[])}
       />,
@@ -47,14 +46,14 @@ describe('payment detail', () => {
     show({ ...PREMIUM, providerRef: 'MOCK-9' })
     expect(await screen.findByText('MOCK-9')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Acacia Standard' }).getAttribute('href')).toBe('#/policies/p1')
-    expect(screen.getByRole('link', { name: /Premium refund/ }).getAttribute('href')).toBe('#/payments/y2')
+    expect((await screen.findByRole('link', { name: /Premium refund/ })).getAttribute('href')).toBe('#/payments/y2')
     expect(screen.queryByRole('link', { name: /Pay premium/ })).toBeNull()
     expect(screen.queryByText(/history is incomplete/)).toBeNull()
   })
   it('keeps the way back to an owed premium, and marks partial history', async () => {
     show({ ...PREMIUM, status: 'PENDING' }, { partial: true, status: 'PENDING_PAYMENT' })
     expect((await screen.findByRole('link', { name: /Pay premium/ })).getAttribute('href')).toBe('#/policies/p1/pay')
-    expect(screen.getByText(/history is incomplete/)).toBeTruthy()
+    expect(await screen.findByText(/history is incomplete/)).toBeTruthy()
   })
   it('sends an unconfirmed attempt to be checked first', async () => {
     show({ ...PREMIUM, status: 'PENDING' }, { status: 'PENDING_PAYMENT', unresolved: true })

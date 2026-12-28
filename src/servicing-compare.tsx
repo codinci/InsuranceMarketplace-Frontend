@@ -267,7 +267,7 @@ function ModuleRows({ code, benefits, plans }: { code: string; benefits: string[
               {/* The limit already names each level here. */}
               {moduleLevels(module, plan.currency).map(({ value }, i) => (
                 <div key={module.options[i]!.code} className="srv-level">
-                  <LimitFacts limit={value?.limit} copay={value?.copay} currency={plan.currency} />
+                  <LimitFacts limit={value?.limit} copay={value?.copay} preAuthRequired={value?.preAuthRequired} currency={plan.currency} />
                 </div>
               ))}
             </>
@@ -308,6 +308,7 @@ function LevelCell({ level, children }: { level: Level<unknown>; children: React
 function LimitFacts(props: {
   limit: Limit | null | undefined
   copay: Benefit['copay'] | undefined
+  preAuthRequired?: boolean
   currency: string
   within?: string
 }) {
@@ -320,6 +321,7 @@ function LimitFacts(props: {
       </span>
       {limit && <Scope scope={limit.scope} />}
       {copay && <small>{copay}</small>}
+      {props.preAuthRequired && <small>Prior approval required</small>}
     </>
   )
 }

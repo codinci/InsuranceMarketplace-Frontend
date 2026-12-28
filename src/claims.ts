@@ -163,10 +163,12 @@ export function benefitNotes(policy: ClaimPolicy, key: string): string[] {
     const text = limitText(benefit.limit, currency)
     return text ? [benefit === own ? `Limit: ${text}.` : `${humanise(benefit.code)} limit: ${text}.`] : []
   })
-  const copay = copayText(own.copay, currency)
+  // LimitEvaluator uses the deepest non-null co-payment along the benefit path.
+  const copay = copayText([...path].reverse().find((benefit) => benefit.copay)?.copay ?? null, currency)
   const documents = own.requiredDocuments ?? []
   return [
     ...limits,
+    ...(path.some((benefit) => benefit.preAuthRequired) ? ['The policy lists a prior approval requirement.'] : []),
     ...(copay ? [`${copay}.`] : []),
     ...(documents.length ? [`You need to add: ${documents.map((code) => humanise(code).toLowerCase()).join(', ')}.`] : []),
   ]
@@ -243,6 +245,7 @@ export function claimErrors(form: ClaimForm, policy: ClaimPolicy | undefined, da
         : window
           ? `Choose a date from ${formatDate(window.min)} to ${formatDate(window.max)}.`
           : 'Choose a date the policy covers.',
+    tags: form.tags.length > 10 ? 'Choose up to 10 conditions.' : '',
     providerName: provider && provider.length <= 120 ? '' : FIELD_WORDS.providerName!,
     description: description && description.length <= 2000 ? '' : FIELD_WORDS.description!,
     amount: /^\d{1,12}(\.\d{1,2})?$/.test(amount) && Number(amount) > 0 ? '' : FIELD_WORDS.amountClaimed!,

@@ -106,8 +106,11 @@ describe('client', () => {
       [CLAIMS]: page([]),
       ...Object.fromEntries(many.map((item) => [`/api/v1/payments?referenceId=${item.id}`, []])),
     })
-    expect((await createApi(fetcher).payments()).partial).toBe(true)
+    const api = createApi(fetcher)
+    expect((await api.payments()).partial).toBe(true)
     expect(fetcher).toHaveBeenCalledTimes(PAYMENT_LOOKUPS + 2)
+    expect((await api.payments(2 * PAYMENT_LOOKUPS)).partial).toBe(false)
+    expect(fetcher).toHaveBeenCalledTimes(PAYMENT_LOOKUPS + 3)
   })
 
   it('treats a missing profile as empty, but not a failure', async () => {

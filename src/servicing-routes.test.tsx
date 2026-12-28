@@ -52,3 +52,31 @@ it('moves from a payment to its policy, cancels it, and refreshes the lists', as
   await ui.click(screen.getByRole('link', { name: 'Go to Payments' }))
   expect(await screen.findByRole('link', { name: /Premium refund/ })).toBeTruthy()
 })
+
+it('reaches a payout past the first 30 references and opens its complete history', async () => {
+  const claims = Array.from({ length: 31 }, (_, i) => ({ id: 'c' + i, status: 'PAID' }))
+  const payout = {
+    id: 'payout', referenceType: 'CLAIM', referenceId: 'c30', referenceNumber: 'CLM-31',
+    createdAt: '2026-01-01T00:00:00Z', amount: 1000, currency: 'KES', status: 'SUCCEEDED',
+  }
+  const lookups: string[] = []
+  net.fetch = async (path) => {
+    const reply = (body: unknown) => new Response(JSON.stringify(body))
+    if (path === '/api/v1/payments/payout') return reply(payout)
+    if (path.startsWith('/api/v1/payments?')) {
+      lookups.push(path)
+      return reply(path.endsWith('=c30') ? [payout] : [])
+    }
+    return reply({ content: path.startsWith('/api/v1/claims?') ? claims : [], totalPages: 1 })
+  }
+  window.history.replaceState(null, '', '#/payments')
+  render(<Dashboard user={user} onLogout={() => {}} />)
+  const more = await screen.findByRole('button', { name: 'Load more payments' })
+  expect(screen.queryByText('No payments yet')).toBeNull()
+  await userEvent.click(more)
+  const link = await screen.findByRole('link', { name: /CLM-31/ })
+  expect(lookups).toHaveLength(31)
+  await userEvent.click(link)
+  await screen.findByText('There are no others.')
+  expect(lookups.slice(31)).toEqual(['/api/v1/payments?referenceId=c30'])
+})

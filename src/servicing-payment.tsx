@@ -22,8 +22,7 @@ import './servicing.css'
 
 export function PaymentDetailPage(props: {
   paymentId: string
-  api: Pick<Api, 'paymentNow' | 'unresolved'>
-  payments: Resource<Payments>
+  api: Pick<Api, 'paymentNow' | 'unresolved' | 'paymentsFor'>
   policies: Resource<PolicySummary[]>
   claims: Resource<Claim[]>
   catalogue?: Catalogue
@@ -80,9 +79,7 @@ export function PaymentDetailPage(props: {
                 </section>
                 <section>
                   <SectionHead title={forClaim ? 'Other payments for this claim' : 'Other payments for this policy'} />
-                  <Async resource={props.payments} what="related payments" rows={2}>
-                    {(history) => <Related history={history} payment={data} />}
-                  </Async>
+                  <RelatedPayments api={api} payment={data} />
                 </section>
               </div>
             </>
@@ -120,6 +117,15 @@ function linkedRecord(payment: Payment, plan: string | undefined, claim: Claim |
   }
 }
 
+function RelatedPayments({ api, payment }: { api: Pick<Api, 'paymentsFor'>; payment: Payment }) {
+  const payments = useResource('related:' + payment.referenceId, () => api.paymentsFor(payment.referenceId))
+  return (
+    <Async resource={payments} what="related payments" rows={2}>
+      {(history) => <Related history={history} payment={payment} />}
+    </Async>
+  )
+}
+
 function Related({ history, payment }: { history: Payments; payment: Payment }) {
   const related = relatedPayments(history, payment)
   return (
@@ -154,8 +160,7 @@ export function PartialHistory() {
     <p className="srv-partial">
       <CircleAlert size={18} aria-hidden="true" />
       <span>
-        <strong>This history is incomplete.</strong> We load payments for your most relevant policies and claims only. Open an
-        older policy or claim to check its status.
+        <strong>This history is incomplete.</strong> Open Payments and choose Load more payments to check additional policies and claims.
       </span>
     </p>
   )

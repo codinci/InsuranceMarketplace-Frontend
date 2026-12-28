@@ -312,11 +312,12 @@ function DraftForm(props: FormPageProps & {
         {tags.length > 0 && (
           <fieldset className="claim-tags">
             <legend>Was it linked to any of these?</legend>
-            <p className="dash-hint">Waiting periods can depend on your answer. Leave them empty if none apply.</p>
+            <p className="dash-hint">Choose up to 10. Waiting periods can depend on your answer. Leave them empty if none apply.</p>
             {tags.map((tag) => (
               <Check
                 key={tag}
                 checked={form.tags.includes(tag)}
+                disabled={form.tags.length >= 10 && !form.tags.includes(tag)}
                 onChecked={(on) => change({ tags: on ? [...form.tags, tag] : form.tags.filter((item) => item !== tag) })}
               >
                 {tagLabel(tag)}
