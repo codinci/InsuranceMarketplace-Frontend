@@ -496,7 +496,7 @@ export function ClaimRecord(props: {
     () => () => {
       const { changed, status, props: last } = leaving.current
       if (!changed && (!status || !last.listed || status === last.listed)) return
-      last.api.forgetClaims(last.claimId)
+      last.api.forgetClaims()
       last.onChanged()
     },
     [],

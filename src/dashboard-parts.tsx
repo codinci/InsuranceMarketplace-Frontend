@@ -498,7 +498,7 @@ export function Terms(props: {
 /** Says plainly that a list of payments is not the whole list. */
 export function PartialHistory() {
   return (
-    <p className="srv-partial">
+    <p className="dash-partial">
       <CircleAlert size={18} aria-hidden="true" />
       <span>
         <strong>This history is incomplete.</strong> Open Payments and choose Load more payments to see older ones.

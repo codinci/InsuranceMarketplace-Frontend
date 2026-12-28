@@ -371,11 +371,14 @@ export function createApi(fetcher: Fetcher) {
     }
   }
 
-  /** Forgets the claim list, and what one claim has paid out. */
-  function forgetClaims(claimId?: string) {
-    cache.delete('/api/v1/claims')
+  function forgetPayments() {
     for (const key of [...cache.keys()]) if (key.startsWith(HISTORY)) cache.delete(key)
-    if (claimId) cache.delete(`/api/v1/payments?referenceId=${id(claimId)}`)
+  }
+
+  /** Forgets the claim list, and the payments, because a claim can pay out. */
+  function forgetClaims() {
+    cache.delete('/api/v1/claims')
+    forgetPayments()
   }
 
   /** Changes one claim and returns it as the server now has it. */
@@ -393,6 +396,7 @@ export function createApi(fetcher: Fetcher) {
     clear: () => cache.clear(),
     forgetCover,
     forgetClaims,
+    forgetPayments,
     /**
      * Pay attempts whose result is unknown, by payment id. Trying again must reuse the same key and
      * choice. They outlive clear() on purpose, and are gone when the customer signs out.

@@ -10,7 +10,7 @@ const INSURERS = [
   { id: uuid(2), code: 'BAOBAB', name: 'Baobab Cover (fictional)' },
 ]
 const plan = (id, insurerCode, code, name) => ({
-  id: uuid(id), insurerCode, productName: `${insurerCode} Medical`, code, name, version: 1, currency: 'KES',
+  id: uuid(id), insurerCode, productCode: 'MEDICAL', productName: `${insurerCode} Medical`, code, name, version: 1, currency: 'KES',
   saleFrom: '2026-01-01', saleTo: null,
   modules: [
     { code: 'INPATIENT', mandatory: true, options: ['IP-200K', 'IP-500K'] },
@@ -104,7 +104,9 @@ export function answer(method, url, headers, body) {
     if (!who) return [401, { code: 'INVALID_CREDENTIALS' }]
     const now = Math.floor(Date.now() / 1000)
     const token = [{ alg: 'RS256', kid: 'bench' }, { iss: 'bench', sub: who.user.id, exp: now + 900, iat: now, jti: uuid(9), roles: who.user.roles }]
-    return [200, { accessToken: `${token.map(b64).join('.')}.${'s'.repeat(342)}`, refreshToken: 'r'.repeat(43), tokenType: 'Bearer', expiresIn: 900 }]
+    const answer = { accessToken: `${token.map(b64).join('.')}.${'s'.repeat(342)}`, tokenType: 'Bearer', expiresIn: 900 }
+    // A browser session has its refresh token in a cookie, not in the answer.
+    return [200, path.endsWith('/login') ? { ...answer, refreshToken: 'r'.repeat(43) } : answer]
   }
   if (path === '/api/v1/auth/logout' || path === '/api/v1/auth/session') return [204]
   let who

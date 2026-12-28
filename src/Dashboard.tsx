@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { Bell, FileHeart, House, LayoutGrid, LogOut, RotateCw, ShieldCheck, UserRound, Wallet } from 'lucide-react'
 import { authFetch, type User } from './auth'
 import { Brand } from './brand'
@@ -229,9 +229,15 @@ function usePage({ api, route, user, onLogout, selectedId, select, memory, claim
   const catalogue = useResource(`catalogue:${needsNames}`, needsNames ? api.catalogue : never)
   const [paymentPages, setPaymentPages] = useState(1)
   const policyRef = section === 'policies' && !action ? id : undefined
-  const needsPayments = section === 'overview' || (section === 'payments' && !id)
+  const listsPayments = section === 'payments' && !id
+  const needsPayments = section === 'overview' || listsPayments
+  // Payouts and refunds arrive without the customer doing anything here, so opening the list reads it again. This has
+  // to stay above the read below, which runs right after it.
+  useLayoutEffect(() => {
+    if (listsPayments) api.forgetPayments()
+  }, [api, listsPayments])
   const payments = useResource(
-    `payments:${policyRef ?? needsPayments}:${revision}:${paymentPages}`,
+    `payments:${policyRef ?? (needsPayments && section)}:${revision}:${paymentPages}`,
     policyRef ? () => api.paymentsFor(policyRef) : needsPayments ? () => api.payments(paymentPages) : never,
   )
 
