@@ -1,0 +1,132 @@
+/** A fictional gateway for the benchmark. Response shapes follow the real gateway, and no real person or insurer is in here. */
+const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+const at = (offset) => `${day(offset)}T08:15:30.264230Z`
+const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+const page = (content) => ({ content, page: 0, size: 100, totalElements: content.length, totalPages: content.length ? 1 : 0 })
+const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
+
+const INSURERS = [
+  { id: uuid(1), code: 'ACACIA', name: 'Acacia Assurance (fictional)' },
+  { id: uuid(2), code: 'BAOBAB', name: 'Baobab Cover (fictional)' },
+]
+const plan = (id, insurerCode, code, name) => ({
+  id: uuid(id), insurerCode, productName: `${insurerCode} Medical`, code, name, version: 1, currency: 'KES',
+  saleFrom: '2026-01-01', saleTo: null,
+  modules: [
+    { code: 'INPATIENT', mandatory: true, options: ['IP-200K', 'IP-500K'] },
+    { code: 'OUTPATIENT', mandatory: false, options: ['OP-40K', 'OP-80K'] },
+    { code: 'MATERNITY', mandatory: false, options: ['MAT-60K'] },
+  ],
+})
+const PLANS = {
+  ACACIA: [plan(11, 'ACACIA', 'STANDARD', 'Acacia Standard'), plan(12, 'ACACIA', 'PREMIER', 'Acacia Premier')],
+  BAOBAB: [plan(13, 'BAOBAB', 'FAMILY', 'Baobab Family'), plan(14, 'BAOBAB', 'LITE', 'Baobab Lite')],
+}
+
+const benefit = (code, amount, documents = [], children = [], more = {}) => ({
+  code, kind: 'REIMBURSEMENT',
+  limit: amount == null ? null : { amount, period: 'PER_YEAR', scope: 'PER_MEMBER', maxPerVisit: null, maxCount: null },
+  copay: null, requiredDocuments: documents, preAuthRequired: false, children, ...more,
+})
+const terms = (insurerCode, planCode, planId) => ({
+  snapshotVersion: 1, insurerCode, planId, planCode, planVersion: 1, currency: 'KES', ageBasis: 'NEXT_BIRTHDAY',
+  modules: [
+    { module: 'INPATIENT', option: 'IP-200K', benefits: benefit('INPATIENT', 200000, [], [
+      benefit('GENERAL_INPATIENT', null, ['INVOICE', 'DISCHARGE_SUMMARY']),
+      benefit('CHRONIC', 80000, ['INVOICE', 'MEDICAL_REPORT'], [benefit('MENTAL_HEALTH', 30000)]),
+      benefit('DENTAL_INPATIENT', 15000, ['INVOICE']),
+      benefit('ACCIDENT_EMERGENCY', 20000, ['INVOICE', 'POLICE_ABSTRACT']),
+    ]) },
+    { module: 'OUTPATIENT', option: 'OP-40K', benefits: benefit('OUTPATIENT', 40000, [], [
+      benefit('CONSULTATION', 40000, ['RECEIPT']),
+      benefit('OPTICAL', 5000, ['RECEIPT', 'PRESCRIPTION']),
+    ], { copay: { type: 'PERCENT', value: 0.1 } }) },
+  ],
+  waitingRules: [['GENERAL_ILLNESS', 30], ['ILLNESS_SURGERY', 120], ['PRE_EXISTING', 365], ['MATERNITY', 280]].map(([code, days]) => ({
+    code, days, precedence: 0, cause: null, surgical: null, conditionTags: [], benefits: [],
+  })),
+  exclusions: ['Cosmetic treatment', 'Experimental treatment'],
+  filingDeadlineDays: 90,
+  cancellation: { noticeDays: 30, refundModel: 'PRO_RATA', noRefundAfterMonths: 6, noRefundIfClaims: true },
+})
+
+function customer(n, name, insurerCode, planCode, planId, other) {
+  const id = (k) => uuid(n * 1000 + k)
+  const policy = (k, code, planOf, start) => ({
+    id: id(k), policyNumber: `POL-${code}-2026-00000${k}`, status: 'ACTIVE', insurerCode: code, planCode: planOf,
+    startDate: day(start), endDate: day(start + 364), annualPremium: 32130, currency: 'KES',
+  })
+  // One policy in force and one that starts later, so the page has a policy to choose.
+  const policies = [policy(2, ...other, 20), policy(1, insurerCode, planCode, -120)]
+  const details = Object.fromEntries(policies.map((entry) => [entry.id, {
+    ...entry, annualPremium: undefined, currency: undefined, paymentId: id(50), planId: uuid(planId), planVersion: 1, coverType: 'FAMILY',
+    premium: {
+      modules: [{ module: 'INPATIENT', option: 'IP-200K', amount: 19000 }, { module: 'OUTPATIENT', option: 'OP-40K', amount: 13000 }],
+      subtotal: 32000, adjustments: [], adjustedSubtotal: 32000,
+      levies: [{ code: 'LEVY_A', amount: 80 }, { code: 'STAMP_DUTY', amount: 50 }], annualPremium: 32130, currency: 'KES',
+    },
+    members: [['PRINCIPAL', 'FEMALE', 'Amina', '1990-06-15'], ['CHILD', 'MALE', 'Sam', '2018-04-15']].map(([relationship, sex, firstName, dateOfBirth], i) => ({
+      memberNumber: `M-00000${n}-0${i + 1}`, relationship, sex, firstName, lastName: 'Otieno', dateOfBirth, student: false,
+    })),
+    termsSnapshot: terms(entry.insurerCode, entry.planCode, uuid(planId)),
+    cancelEffectiveDate: null, cancelReason: null, refundAmount: null,
+  }]))
+  const claims = ['PAID', 'UNDER_REVIEW', 'APPROVED', 'DRAFT'].map((status, i) => ({
+    id: id(20 + i), claimNumber: `CLM-${insurerCode}-2026-00000${i + 1}`, policyId: id(1), memberId: `M-00000${n}-01`,
+    moduleCode: 'OUTPATIENT', benefitCode: 'CONSULTATION', cause: 'ILLNESS', surgical: false, conditionTags: [],
+    incidentDate: day(-20 - i), providerName: 'Example Clinic', description: 'Consultation', amountClaimed: 3200 + i * 450, currency: 'KES',
+    status, rejectionReason: null, amountApproved: i % 2 ? null : 3000, decisionReason: null,
+    assessments: [{ ruleCode: 'BENEFIT_COVERED', result: 'PASS', detail: 'The benefit is covered by the policy.' }],
+    amountEligible: 3000, flagged: false, reviewerId: null, createdAt: at(-19 - i), submittedAt: at(-18 - i), updatedAt: at(-17 - i), version: 1,
+  }))
+  const payment = (k, referenceType, referenceId, referenceNumber, amount, when) => ({
+    id: id(k), status: 'SUCCEEDED', referenceType, referenceId, referenceNumber, amount, currency: 'KES', providerRef: `mock-${id(k)}`, createdAt: at(when),
+  })
+  const payments = [
+    ...policies.map((entry, i) => payment(50 + i, 'POLICY', entry.id, entry.policyNumber, 32130, -121 + i)),
+    ...claims.filter((claim) => claim.status === 'PAID').map((claim) => payment(60, 'CLAIM', claim.id, claim.claimNumber, 3000, -10)),
+  ]
+  const user = { id: id(0), email: `${name}@example.com`, firstName: 'Amina', lastName: 'Otieno', roles: ['CUSTOMER'], insurerId: null }
+  return { user, policies, details, claims, payments, main: id(1) }
+}
+
+export const CUSTOMERS = {
+  acacia: customer(1, 'acacia', 'ACACIA', 'STANDARD', 11, ['BAOBAB', 'LITE']),
+  baobab: customer(2, 'baobab', 'BAOBAB', 'FAMILY', 13, ['ACACIA', 'PREMIER']),
+}
+
+/** Answers like the gateway: [status, body]. */
+export function answer(method, url, headers, body) {
+  const { pathname: path, searchParams } = url
+  if (path === '/api/v1/auth/login') {
+    const who = CUSTOMERS[JSON.parse(body).email.split('@')[0]]
+    if (!who) return [401, { code: 'INVALID_CREDENTIALS' }]
+    const now = Math.floor(Date.now() / 1000)
+    const token = [{ alg: 'RS256', kid: 'bench' }, { iss: 'bench', sub: who.user.id, exp: now + 900, iat: now, jti: uuid(9), roles: who.user.roles }]
+    return [200, { accessToken: `${token.map(b64).join('.')}.${'s'.repeat(342)}`, refreshToken: 'r'.repeat(43), tokenType: 'Bearer', expiresIn: 900 }]
+  }
+  if (path === '/api/v1/auth/logout') return [204]
+  let who
+  try {
+    const { sub } = JSON.parse(Buffer.from(headers.authorization.split('.')[1], 'base64url'))
+    who = Object.values(CUSTOMERS).find((entry) => entry.user.id === sub)
+  } catch {}
+  if (!who) return [401, { code: 'UNAUTHENTICATED' }]
+  const [, , , area, id, more] = path.split('/')
+  if (path === '/api/v1/auth/me') return [200, who.user]
+  if (area === 'policies') return id ? (who.details[id] ? [200, who.details[id]] : [404, {}]) : [200, page(who.policies)]
+  if (area === 'claims') {
+    if (!id) return [200, page(who.claims)]
+    if (id === 'policies') {
+      const { termsSnapshot, ...cover } = who.details[more]
+      return [200, { ...cover, policyId: more, coverStart: cover.startDate, coverEnd: cover.endDate, termsSnapshot }]
+    }
+    const claim = who.claims.find((entry) => entry.id === id)
+    if (more === 'history') return [200, page([{ from: null, to: 'SUBMITTED', reason: null, changedAt: at(-18) }])]
+    if (more === 'documents') return [200, page([{ id: uuid(77), fileName: 'invoice.pdf', docType: 'INVOICE', sizeBytes: 20480, uploadedAt: at(-18) }])]
+    return claim ? [200, claim] : [404, {}]
+  }
+  if (area === 'insurers') return [200, page(id ? (PLANS[id] ?? []) : INSURERS)]
+  if (area === 'payments') return [200, who.payments.filter((entry) => entry.referenceId === searchParams.get('referenceId'))]
+  return [404, { code: 'NOT_FOUND' }]
+}

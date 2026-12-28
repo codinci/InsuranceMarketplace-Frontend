@@ -43,6 +43,16 @@ The app never resends a change by itself. If the answer to a payment is lost, it
 
 Answers in unfinished forms, payment keys and personal details stay in memory. Signing out or reloading discards them. The backend has no list of quotes, so keep a quote's address to return to it after signing in again.
 
+## Speed
+
+The sign-in page is drawn while the app is built, and its styles are part of `index.html`. A phone shows it as soon as that one file arrives. The app then takes over the same page. If someone presses **Sign in** before that, the app sends the form once it is ready. The build fails if the page cannot be drawn.
+
+- **Preact stands in for React.** `package.json` points `react` and `react-dom` at Preact's compatible version. Write components as for React 18, and import from `react` as usual. The features new in React 19 are not there.
+- **The first reads start early.** Once a customer's password is accepted, the app asks for the records of their first page together with their name. An early answer is used once, within ten seconds, and is dropped as soon as anything changes. [first-reads.ts](src/first-reads.ts) lists the addresses. A test fails if one of them no longer matches what the page reads.
+- **Pages load when they are about to be opened.** Pointing at, touching or focusing a link fetches the code behind it.
+
+The [benchmark](benchmark/README.md) compares two builds on a simulated phone, and has the latest results.
+
 ## Verification
 
 - `npm test` runs the Vitest suites, including session handling, password recovery, the inbox, claims, policy servicing, the staff workspace and the whole purchase journey against a fake gateway.
