@@ -423,7 +423,7 @@ describe('submission', () => {
     await screen.findByText(/likely to be turned down/)
     await send()
     await screen.findByText('Claim not accepted')
-    expect(screen.getAllByText('Waiting period pre existing runs until 1 Jan 2027.').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('The waiting period for pre-existing conditions runs until 1 Jan 2027.').length).toBeGreaterThan(0)
     expect(document.body.textContent).not.toContain('WAITING_PERIOD_ELAPSED')
     expect(screen.getByRole('link', { name: 'Start a new claim' })).toBeTruthy()
   })

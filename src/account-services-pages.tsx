@@ -1,95 +1,14 @@
-/** The customer inbox, and the two password recovery screens for the sign-in panel. */
+/** The two password recovery screens for the sign-in panel. */
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react'
+import { CircleAlert, Eye, EyeOff } from 'lucide-react'
 import {
   confirmReset,
-  followUp,
-  loadInbox,
   passwordProblem,
   RecoveryError,
   requestReset,
   takeResetToken,
 } from './account-services'
-import { formatTime, link, type Fetcher } from './dashboard-data'
-import { Async, Empty, PageHead, useResource } from './dashboard-parts'
 import './account-services.css'
-
-/* ---------- Inbox ---------- */
-
-export function InboxPage({ fetcher }: { fetcher: Fetcher }) {
-  const [page, setPage] = useState(0)
-  const inbox = useResource(`inbox:${page}`, () => loadInbox(fetcher, page))
-  const list = useRef<HTMLDivElement>(null)
-  const turned = useRef(false)
-  const ready = inbox.state === 'ready'
-
-  // The button that was pressed may be gone on the new page.
-  useEffect(() => {
-    if (ready && turned.current) list.current?.focus()
-  }, [ready, page])
-
-  const turn = (to: number) => {
-    turned.current = true
-    setPage(to)
-  }
-
-  return (
-    <>
-      <PageHead title="Inbox" text="Updates about your cover, claims and payments, newest first." />
-      <Async resource={inbox} what="your inbox" rows={5}>
-        {({ content, totalPages }) => (
-          <div className="inbox" ref={list} tabIndex={-1} aria-label="Notifications" role="region">
-            {content.length ? (
-              <ul>
-                {content.map((item) => {
-                  const next = followUp(item.type)
-                  return (
-                    <li key={item.id}>
-                      <div>
-                        <h2>{item.subject}</h2>
-                        <time dateTime={item.sentAt}>{formatTime(item.sentAt)}</time>
-                      </div>
-                      <p>{item.body}</p>
-                      {next && (
-                        <a className="dash-link" href={link(next.section)}>
-                          {next.text} <ArrowRight size={16} aria-hidden="true" />
-                        </a>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : (
-              <Empty title={page ? 'Nothing more here' : 'No messages yet'}>
-                {page ? 'Go back to see newer messages.' : 'We will tell you here when something changes on your account.'}
-              </Empty>
-            )}
-            {(totalPages > 1 || page > 0) && (
-              <nav className="inbox-pages" aria-label="Inbox pages">
-                <button type="button" className="dash-link" disabled={page === 0} onClick={() => turn(page - 1)}>
-                  <ArrowLeft size={16} aria-hidden="true" /> Newer
-                </button>
-                <span>
-                  Page {page + 1} of {Math.max(totalPages, page + 1)}
-                </span>
-                <button
-                  type="button"
-                  className="dash-link"
-                  disabled={page + 1 >= totalPages}
-                  onClick={() => turn(page + 1)}
-                >
-                  Older <ArrowRight size={16} aria-hidden="true" />
-                </button>
-              </nav>
-            )}
-          </div>
-        )}
-      </Async>
-    </>
-  )
-}
-
-/* ---------- Password recovery ---------- */
 
 /**
  * The token of a reset link opened in this tab, already removed from the address. An empty string is a damaged link.
@@ -178,7 +97,7 @@ export function ForgotPassword({ onBack }: { onBack: () => void }) {
         </p>
         <p className="recovery-note">No message after a few minutes? Check the spelling and your spam folder.</p>
         <button type="button" className="primary recovery-action" onClick={onBack}>
-          Back to sign in <ArrowRight size={19} aria-hidden="true" />
+          Back to sign in
         </button>
         <div className="switch">
           <button type="button" onClick={() => setSentTo('')}>
@@ -195,7 +114,6 @@ export function ForgotPassword({ onBack }: { onBack: () => void }) {
       <form onSubmit={submit}>
         <label htmlFor="recovery-email">Email address</label>
         <div className="field">
-          <Mail aria-hidden="true" />
           <input
             id="recovery-email"
             type="email"
@@ -203,13 +121,11 @@ export function ForgotPassword({ onBack }: { onBack: () => void }) {
             autoComplete="email"
             maxLength={254}
             required
-            placeholder="you@example.com"
           />
         </div>
         {error && <Problem>{error.message}</Problem>}
         <button className="primary" disabled={waiting}>
           {waiting ? 'Please wait…' : 'Send link'}
-          <ArrowRight size={19} aria-hidden="true" />
         </button>
       </form>
       <div className="switch">
@@ -259,7 +175,7 @@ export function ResetPassword(props: {
           Sign in with your new password. Other devices will be signed out within 15 minutes.
         </p>
         <button type="button" className="primary recovery-action" onClick={onDone}>
-          Sign in <ArrowRight size={19} aria-hidden="true" />
+          Sign in
         </button>
       </>
     )
@@ -272,7 +188,7 @@ export function ResetPassword(props: {
           It may be incomplete, expired or already used. Ask for a new link to choose a password.
         </p>
         <button type="button" className="primary recovery-action" onClick={onAgain}>
-          Get a new link <ArrowRight size={19} aria-hidden="true" />
+          Get a new link
         </button>
         <div className="switch">
           <button type="button" onClick={onCancel}>
@@ -289,7 +205,6 @@ export function ResetPassword(props: {
       <form onSubmit={submit} noValidate>
         <label htmlFor="recovery-password">New password</label>
         <div className="field">
-          <LockKeyhole aria-hidden="true" />
           <input
             id="recovery-password"
             type={visible ? 'text' : 'password'}
@@ -298,7 +213,6 @@ export function ResetPassword(props: {
             aria-describedby="recovery-rule"
             aria-invalid={error?.problem === 'rejected' || undefined}
             required
-            placeholder="Create a password"
           />
           <button
             type="button"
@@ -312,7 +226,6 @@ export function ResetPassword(props: {
         {error && <Problem>{error.message}</Problem>}
         <button className="primary" disabled={waiting}>
           {waiting ? 'Please wait…' : 'Change password'}
-          <ArrowRight size={19} aria-hidden="true" />
         </button>
       </form>
       <div className="switch">

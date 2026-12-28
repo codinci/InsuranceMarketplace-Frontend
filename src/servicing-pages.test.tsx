@@ -2,9 +2,10 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DashboardError, shiftDay, today, type Catalogue, type Claim, type Payment, type PlanDetail, type PolicyDetail } from './dashboard-data'
-import type { Resource } from './dashboard-parts'
-import { CancelEntry, CancelPage } from './servicing-cancel'
+import { DashboardError, shiftDay, today, type Benefit, type Catalogue, type Claim, type Payment, type PlanDetail, type PolicyDetail } from './dashboard-data'
+import { CoverPart, Tabs, type Resource } from './dashboard-parts'
+import { CancelEntry } from './dashboard-views'
+import { CancelPage } from './servicing-cancel'
 import { ComparePage } from './servicing-compare'
 import { PaymentDetailPage } from './servicing-payment'
 
@@ -199,5 +200,48 @@ describe('comparing', () => {
     await ui.click(screen.getByRole('checkbox', { name: /Plan C/ }))
     expect((screen.getByRole('checkbox', { name: /Plan D/ }) as HTMLInputElement).disabled).toBe(true)
     expect(screen.getByRole('link', { name: 'Compare 3 plans' }).getAttribute('href')).toBe('#/plans/compare/a,b,c')
+  })
+})
+
+describe('grouped pages', () => {
+  const benefit = (code: string, amount: number | null, scope: string, children: unknown[] = [], more = {}) => ({
+    code, copay: null, requiredDocuments: ['INVOICE'], children,
+    limit: amount && { amount, period: 'PER_YEAR', scope, maxPerVisit: null, maxCount: null }, ...more,
+  })
+  const copay = { type: 'PERCENT', value: 0.1 }
+  const cover = benefit('OUTPATIENT', 50000, 'PER_MEMBER', [
+    benefit('CONSULTATION', null, 'PER_MEMBER', [], { copay }),
+    benefit('OPTICAL', 10000, 'PER_MEMBER', [], { copay: { type: 'PERCENT', value: 0.2 } }),
+    benefit('IMAGING', 25000, 'SHARED'),
+  ], { copay }) as unknown as Benefit
+
+  it('says once what a part of the cover has in common, and shows what differs on its line', () => {
+    const { container } = render(<CoverPart benefit={cover} currency="KES" named open />)
+    const lines = [...container.querySelectorAll('li')].map((line) => line.textContent!.replaceAll('\u00a0', ' '))
+    expect(container.querySelector('details > p')!.textContent).toBe(
+      'Limits below are for each member unless a line says otherwise.',
+    )
+    expect(container.querySelector('summary')!.textContent).toContain('You pay 10%')
+    expect(lines).toEqual([
+      'ConsultationWithin the outpatient limit',
+      'OpticalKES 10,000 a yearYou pay 20%',
+      'ImagingKES 25,000 a year shared by all members',
+    ])
+    expect(container.textContent).not.toContain('To claim')
+  })
+  it('shows one group at a time, by mouse or arrow key, and finds it again after Back', async () => {
+    window.history.replaceState(null, '')
+    const ui = userEvent.setup()
+    const tabs = ['One', 'Two', 'Three'].map((title) => ({ id: title, title, content: <p>{title} text</p> }))
+    const first = render(<Tabs label="Details" tabs={tabs} />)
+    expect(screen.getByRole('tabpanel').textContent).toBe('One text')
+    await ui.click(screen.getByRole('tab', { name: 'Two' }))
+    await ui.keyboard('{ArrowRight}')
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Three', selected: true }))
+    expect(screen.getByRole('tabpanel', { name: 'Three' }).textContent).toBe('Three text')
+    first.unmount()
+    render(<Tabs label="Details" tabs={tabs} />)
+    expect(screen.getByRole('tabpanel').textContent).toBe('Three text')
+    window.history.replaceState(null, '')
   })
 })

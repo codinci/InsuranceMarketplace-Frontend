@@ -196,7 +196,7 @@ export function TeamPage({ api, user, insurers, insurerName }: { api: StaffApi; 
         text={platform ? 'Create accounts for insurers’ staff and for platform admins.' : `Create staff accounts for ${insurerName}.`}
       />
       <NoteBox note={note} />
-      <form className="dash-form" ref={form} onSubmit={submit} noValidate autoComplete="off">
+      <form className="dash-form dash-form-wide" ref={form} onSubmit={submit} noValidate autoComplete="off">
         <Choice
           legend="Role"
           options={[
@@ -215,17 +215,19 @@ export function TeamPage({ api, user, insurers, insurerName }: { api: StaffApi; 
           <Field label="First name" value={draft.firstName} onValue={set('firstName')} maxLength={100} autoComplete="off" error={errors.firstName} />
           <Field label="Last name" value={draft.lastName} onValue={set('lastName')} maxLength={100} autoComplete="off" error={errors.lastName} />
         </div>
-        <Field label="Work email" type="email" value={draft.email} onValue={set('email')} maxLength={254} autoComplete="off" error={errors.email} />
-        <Field
-          label="First password"
-          type={visible ? 'text' : 'password'}
-          value={draft.password}
-          onValue={set('password')}
-          maxLength={72}
-          autoComplete="new-password"
-          hint="Use 12 to 72 characters. You need to share it with the person yourself."
-          error={errors.password}
-        />
+        <div className="dash-pair">
+          <Field label="Work email" type="email" value={draft.email} onValue={set('email')} maxLength={254} autoComplete="off" error={errors.email} />
+          <Field
+            label="First password"
+            type={visible ? 'text' : 'password'}
+            value={draft.password}
+            onValue={set('password')}
+            maxLength={72}
+            autoComplete="new-password"
+            hint="Use 12 to 72 characters. You need to share it with the person yourself."
+            error={errors.password}
+          />
+        </div>
         <Check checked={visible} onChecked={show}>
           Show password
         </Check>

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, CircleAlert, RotateCw } from 'lucide-react'
+import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { ArrowLeft, ChevronDown, CircleAlert, RotateCw } from 'lucide-react'
 import {
+  arrivedData,
   copayText,
   coverLine,
   coverProgress,
@@ -38,9 +39,16 @@ export function useResource<T>(key: string, load: () => Promise<T>): Resource<T>
   const [result, setResult] = useState<{ token: string; data?: T; error?: string }>()
   const token = `${key}:${attempt}`
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
-  useEffect(() => {
+  // Before paint, so data that is already here never shows as loading.
+  useLayoutEffect(() => {
     let current = true
-    load().then(
+    const pending = load()
+    const here = arrivedData(pending)
+    if (here) {
+      setResult({ token, data: here.data })
+      return
+    }
+    pending.then(
       (data) => current && setResult({ token, data }),
       (error: unknown) =>
         current &&
@@ -140,13 +148,15 @@ export function PhotoCredits({ codes }: { codes: string[] }) {
   })
 }
 
-export function SectionHead({ title, href, more }: { title: string; href?: string; more?: string }) {
+/** `note` is a few words about the section, at the far end of its heading. */
+export function SectionHead({ title, href, more, note }: { title: string; href?: string; more?: string; note?: string }) {
   return (
     <div className="dash-section-head">
       <h2>{title}</h2>
+      {note && <span>{note}</span>}
       {href && (
         <a className="dash-link" href={href}>
-          {more} <ArrowRight size={16} aria-hidden="true" />
+          {more}
         </a>
       )}
     </div>
@@ -162,9 +172,10 @@ export function Empty({ title, children }: { title: string; children: ReactNode 
   )
 }
 
-export function Facts({ items }: { items: [string, ReactNode][] }) {
+/** Labels and values. `sum` lines amounts up on the right, for figures that add up. */
+export function Facts({ items, sum }: { items: [string, ReactNode][]; sum?: boolean }) {
   return (
-    <dl className="dash-facts">
+    <dl className={sum ? 'dash-facts dash-sum' : 'dash-facts'}>
       {items.map(([term, value]) => (
         <div key={term}>
           <dt>{term}</dt>
@@ -179,6 +190,7 @@ export function PremiumFacts({ premium, more = [] }: { premium: Premium; more?: 
   const line = (code: string, amount: number): [string, ReactNode] => [humanise(code), money(amount, premium.currency)]
   return (
     <Facts
+      sum
       items={[
         ...premium.modules.map((entry) => line(entry.module, entry.amount)),
         ...[...(premium.adjustments ?? []), ...(premium.levies ?? [])].map((entry) => line(entry.code, entry.amount)),
@@ -200,7 +212,7 @@ export function ageLimits(who: NonNullable<PlanDetail['eligibility']>): [string,
     const student = who.childAge.maxIfStudent
     facts.push(['Children', ages(who.childAge) + (student != null ? `, or ${student} if a student` : '')])
   }
-  if (who.maxChildren != null) facts.push(['Most children', String(who.maxChildren)])
+  if (who.maxChildren != null) facts.push(['Family size', `Up to ${who.maxChildren} ${who.maxChildren === 1 ? 'child' : 'children'}`])
   return facts
 }
 
@@ -223,6 +235,8 @@ export function PolicyCard(props: {
   catalogue?: Catalogue
   day: string
   onPage?: boolean
+  /** The page title already names the plan. */
+  titled?: boolean
 }) {
   const { policy, catalogue, day } = props
   const detail = dataOf(props.detail)
@@ -233,11 +247,11 @@ export function PolicyCard(props: {
           <span>{insurerName(policy.insurerCode, catalogue)}</span>
           <Pill label={policyLabel(policy, day)} />
         </div>
-        <h2>{planName(policy, catalogue)}</h2>
+        {!props.titled && <h2>{planName(policy, catalogue)}</h2>}
         <p className="dash-policy-line">{coverLine(policy, day, detail)}</p>
         {!props.onPage && (
           <a className="dash-policy-link" href={`#/policies/${encodeURIComponent(policy.id)}`}>
-            View policy <ArrowRight size={18} aria-hidden="true" />
+            View policy
           </a>
         )}
       </div>
@@ -270,52 +284,175 @@ export function Members({ members }: { members: Member[] }) {
     <ul className="dash-members">
       {members.map((member) => (
         <li key={member.memberNumber}>
-          <span className="dash-initials" aria-hidden="true">
-            {member.firstName.charAt(0)}
-            {member.lastName.charAt(0)}
+          <strong>
+            {member.firstName} {member.lastName}
+          </strong>
+          <span>
+            {member.relationship === 'PRINCIPAL' ? 'Main member' : humanise(member.relationship)} · {member.memberNumber}
           </span>
-          <div>
-            <strong>
-              {member.firstName} {member.lastName}
-            </strong>
-            <span>
-              {member.relationship === 'PRINCIPAL' ? 'Main member' : humanise(member.relationship)} · {member.memberNumber}
-            </span>
-          </div>
         </li>
       ))}
     </ul>
   )
 }
 
-export function Benefits({ benefit, currency, inherited }: {
+const sameCopay = (a: Benefit['copay'], b: Benefit['copay']) => a?.type === b?.type && a?.value === b?.value
+const inside = (benefit: Benefit): Benefit[] => (benefit.children ?? []).flatMap((child) => [child, ...inside(child)])
+
+/**
+ * One part of a plan or policy. Its main limit is always in view, and the smaller limits inside it open on request.
+ * What the whole part has in common is said once at the top, so each line shows only what is different about it.
+ */
+export function CoverPart(props: {
   benefit: Benefit
   currency: string
-  inherited?: Benefit['copay']
+  /** Leave out the name when a heading has just given it. */
+  named?: boolean
+  open?: boolean
+  /** Papers matter once there is a policy to claim on. */
+  papers?: boolean
 }) {
-  const copay = benefit.copay ?? inherited ?? null
+  const { benefit, currency, named, papers } = props
+  const all = inside(benefit)
+  const scope = benefit.limit?.scope
+  const scoped = all.filter((child) => child.limit?.scope)
+  const alike = scope && scoped.some((child) => child.limit!.scope === scope)
+  const who = scope === 'SHARED' ? 'shared by all members' : 'for each member'
   const notes = [
-    copayText(copay, currency),
+    alike && `Limits below are ${who}${scoped.some((child) => child.limit!.scope !== scope) ? ' unless a line says otherwise' : ''}.`,
+    ...benefitNotes({ ...benefit, copay: null }, currency, papers).map((note) => `${note}.`),
+  ].filter(Boolean)
+  const limit = limitText(benefit.limit, currency)
+  // In view even when closed: it matters when choosing.
+  const share = copayText(benefit.copay, currency)
+  const head = named || !limit ? [humanise(benefit.code), limit] : [limit, '']
+  const summary = (
+    <>
+      <span>{head[0]}</span>
+      {head[1] && <span>{head[1]}</span>}
+      {share && <small>{share}</small>}
+    </>
+  )
+  if (!notes.length && !all.length) return <div className="dash-part dash-part-flat">{summary}</div>
+  return (
+    <details className="dash-part" open={props.open}>
+      <summary>
+        <ChevronDown size={18} aria-hidden="true" />
+        {summary}
+      </summary>
+      {notes.length > 0 && <p>{notes.join(' ')}</p>}
+      {all.length > 0 && (
+        <ul className="dash-benefits">
+          {benefit.children!.map((child) => (
+            <BenefitLine key={child.code} {...{ currency, papers, scope }} benefit={child} parent={benefit} copay={benefit.copay} />
+          ))}
+        </ul>
+      )}
+    </details>
+  )
+}
+
+function benefitNotes(benefit: Benefit, currency: string, papers?: boolean): string[] {
+  return [
+    copayText(benefit.copay, currency),
     benefit.preAuthRequired ? 'Prior approval required' : '',
-    benefit.requiredDocuments?.length
+    papers && benefit.requiredDocuments?.length
       ? `To claim: ${benefit.requiredDocuments.map((code) => humanise(code).toLowerCase()).join(', ')}`
       : '',
   ].filter(Boolean)
+}
+
+function BenefitLine(props: {
+  benefit: Benefit
+  /** The nearest benefit above that has a limit of its own. */
+  parent: Benefit
+  copay: Benefit['copay']
+  scope?: string | null
+  currency: string
+  papers?: boolean
+}) {
+  const { benefit, parent, copay, scope, currency, papers } = props
+  const { limit } = benefit
+  const own = benefit.copay && !sameCopay(benefit.copay, copay) ? benefit.copay : null
+  const notes = benefitNotes({ ...benefit, copay: own }, currency, papers)
+  const text = limitText(limit && limit.scope === scope ? { ...limit, scope: null } : limit, currency)
   return (
     <li>
       <div className="dash-benefit">
         <span>{humanise(benefit.code)}</span>
-        <span>{limitText(benefit.limit, currency)}</span>
+        <span>{text || (parent.limit ? `Within the ${humanise(parent.code).toLowerCase()} limit` : '')}</span>
+        {notes.length > 0 && <small>{notes.join(' · ')}</small>}
       </div>
-      {notes.length > 0 && <small>{notes.join(' · ')}</small>}
       {!!benefit.children?.length && (
         <ul>
           {benefit.children.map((child) => (
-            <Benefits key={child.code} benefit={child} currency={currency} inherited={copay} />
+            <BenefitLine
+              key={child.code}
+              {...{ scope, currency, papers }}
+              benefit={child}
+              parent={text ? benefit : parent}
+              copay={benefit.copay ?? copay}
+            />
           ))}
         </ul>
       )}
     </li>
+  )
+}
+
+export type Tab = { id: string; title: string; content: ReactNode }
+
+/** Groups a long page. The choice is kept with the page's place in the browser history, so Back returns to it. */
+export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
+  const [chosen, setChosen] = useState<string | undefined>(() =>
+    typeof window === 'undefined' ? undefined : window.history.state?.tab,
+  )
+  const buttons = useRef<(HTMLButtonElement | null)[]>([])
+  const current = Math.max(0, tabs.findIndex((tab) => tab.id === chosen))
+  function choose(id: string) {
+    setChosen(id)
+    window.history.replaceState({ ...window.history.state, tab: id }, '')
+  }
+  function onKeyDown(event: KeyboardEvent) {
+    const last = tabs.length - 1
+    const next = {
+      ArrowRight: current === last ? 0 : current + 1,
+      ArrowLeft: current === 0 ? last : current - 1,
+      Home: 0,
+      End: last,
+    }[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    choose(tabs[next]!.id)
+    buttons.current[next]?.focus()
+  }
+  return (
+    <div className="dash-tabs">
+      <div role="tablist" aria-label={label} onKeyDown={onKeyDown}>
+        {tabs.map((tab, i) => (
+          <button
+            key={tab.id}
+            ref={(button) => {
+              buttons.current[i] = button
+            }}
+            type="button"
+            role="tab"
+            id={`tab-${tab.id}`}
+            aria-controls={`panel-${tab.id}`}
+            aria-selected={i === current}
+            tabIndex={i === current ? 0 : -1}
+            onClick={() => choose(tab.id)}
+          >
+            {tab.title}
+          </button>
+        ))}
+      </div>
+      {tabs.map((tab, i) => (
+        <div key={tab.id} role="tabpanel" id={`panel-${tab.id}`} aria-labelledby={`tab-${tab.id}`} hidden={i !== current}>
+          {tab.content}
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -324,12 +461,14 @@ export function Terms(props: {
   exclusions: string[] | null
   filingDeadlineDays: number | null
   cancellation: { noticeDays: number | null } | null
+  /** One above the other, to stand beside something longer. */
+  aside?: boolean
 }) {
   const facts: [string, ReactNode][] = []
   if (props.filingDeadlineDays != null) facts.push(['Time to file a claim', `${props.filingDeadlineDays} days`])
   if (props.cancellation?.noticeDays != null) facts.push(['Notice to cancel', `${props.cancellation.noticeDays} days`])
   return (
-    <div className="dash-columns">
+    <div className={props.aside ? 'dash-beside dash-terms' : 'dash-columns'}>
       <section>
         <SectionHead title="Waiting periods" />
         {props.waitingRules?.length ? (
@@ -353,5 +492,17 @@ export function Terms(props: {
         )}
       </section>
     </div>
+  )
+}
+
+/** Says plainly that a list of payments is not the whole list. */
+export function PartialHistory() {
+  return (
+    <p className="srv-partial">
+      <CircleAlert size={18} aria-hidden="true" />
+      <span>
+        <strong>This history is incomplete.</strong> Open Payments and choose Load more payments to check additional policies and claims.
+      </span>
+    </p>
   )
 }

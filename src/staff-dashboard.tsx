@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Building2, FileHeart, LayoutGrid, LogOut, UsersRound, Wallet } from 'lucide-react'
 import { authFetch, type User } from './auth'
+import { Brand } from './brand'
 import { humanise } from './dashboard-data'
 import { InsurersPage, TeamPage } from './staff-admin'
 import { ClaimReviewPage, QueuePage, type QueueView } from './staff-claims'
@@ -77,8 +78,7 @@ export default function StaffDashboard({ user, onLogout }: { user: User; onLogou
     <div className="dash staff">
       <header className="dash-top">
         <a className="dash-brand" href={staffLink('claims')} aria-label="Miale staff, claims queue">
-          <img src="/sun.svg" alt="" />
-          Miale
+          <Brand />
         </a>
         <nav aria-label="Main">
           {sectionsFor(user).map((section) => {

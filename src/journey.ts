@@ -32,7 +32,6 @@ export type Memory = {
   /** Where the profile form goes back to, when a quote sent the customer there. */
   returnTo?: string
 }
-export const newMemory = (): Memory => ({ drafts: new Map(), names: new Map() })
 
 /* ---------- Profile ---------- */
 

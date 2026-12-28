@@ -8,7 +8,6 @@ import {
   claimables,
   claimErrors,
   claimInput,
-  claimWindow,
   emptyForm,
   formFromClaim,
   readiness,
@@ -19,6 +18,7 @@ import {
   type ClaimForm,
   type Entry,
 } from './claims'
+import { claimWindow } from './claim-window'
 import { createApi, DashboardError, parseRoute, type Claim, type ClaimPolicy } from './dashboard-data'
 
 const DAY = '2026-06-15'

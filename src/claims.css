@@ -5,7 +5,7 @@
   width: 100%;
   margin-top: 8px;
   border: 1px solid #81928a;
-  border-radius: 10px;
+  border-radius: 4px;
   background: #fff;
   color: var(--ink);
   font: inherit;
@@ -24,15 +24,15 @@
   height: auto;
   min-height: 52px;
   padding: 9px;
-  font-size: 14px;
+  font-size: 15px;
 }
 .dash-field input[type='file']::file-selector-button {
   min-height: 32px;
   margin-right: 12px;
   padding: 0 14px;
   border: 0;
-  border-radius: 7px;
-  background: #eaf0e6;
+  border-radius: 4px;
+  background: var(--wash);
   color: var(--pine);
   font: inherit;
   font-weight: 600;
@@ -48,7 +48,7 @@
 }
 .claim-tags > legend {
   padding: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 650;
   color: var(--ink);
 }
@@ -57,19 +57,18 @@
 }
 .claim-step {
   display: grid;
+  align-content: start;
   gap: 18px;
   justify-items: start;
   max-width: 720px;
   margin: 0;
 }
-section.claim-step {
-  padding-top: 26px;
-  border-top: 1px solid var(--line);
-}
 .claim-step > * {
   min-width: 0;
 }
 .claim-step > ul,
+.claim-step > .dash-section-head,
+.claim-step > .dash-error,
 .claim-step > .claim-step,
 .claim-step > .claim-upload,
 .claim-step > .dash-loading {
@@ -92,8 +91,11 @@ section.claim-step {
   margin: 0;
   padding: 20px 22px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 4px;
   background: #fff;
+}
+.dash-columns .claim-upload > .dash-pair {
+  grid-template-columns: minmax(0, 1fr);
 }
 .claim-upload > .dash-pair {
   width: 100%;
@@ -111,7 +113,7 @@ section.claim-step {
 }
 .claim-notice {
   padding: 18px 22px;
-  border-radius: 14px;
+  border-radius: 4px;
   background: #d9ebdc;
   color: #14513f;
 }
@@ -124,7 +126,7 @@ section.claim-step {
 }
 .claim-warning {
   padding: 18px 22px;
-  border-radius: 14px;
+  border-radius: 4px;
   background: #fae6c3;
   color: #6b430a;
 }

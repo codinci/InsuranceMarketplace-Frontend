@@ -80,3 +80,24 @@ it('reaches a payout past the first 30 references and opens its complete history
   await screen.findByText('There are no others.')
   expect(lookups.slice(31)).toEqual(['/api/v1/payments?referenceId=c30'])
 })
+
+it('keeps the plans a customer picks while they browse, and leads to the comparison', async () => {
+  const plan = (id: string) => ({ id, code: id, name: `Plan ${id}`, productName: '', currency: 'KES', saleTo: null, modules: [] })
+  net.fetch = async (path) => {
+    const content = path.includes('/insurers/ACACIA/plans')
+      ? ['a', 'b', 'c', 'd'].map(plan)
+      : path.startsWith('/api/v1/insurers')
+        ? [{ id: 'i1', code: 'ACACIA', name: 'Acacia Assurance' }]
+        : []
+    return new Response(JSON.stringify({ content, totalPages: 1 }))
+  }
+  const ui = userEvent.setup()
+  window.history.replaceState(null, '', '#/plans')
+  render(<Dashboard user={user} onLogout={() => {}} />)
+  await ui.click(await screen.findByRole('checkbox', { name: 'Compare Plan a' }))
+  expect(screen.queryByRole('link', { name: /^Compare \d/ })).toBeNull()
+  await ui.click(screen.getByRole('checkbox', { name: 'Compare Plan b' }))
+  await ui.click(screen.getByRole('checkbox', { name: 'Compare Plan c' }))
+  expect((screen.getByRole('checkbox', { name: 'Compare Plan d' }) as HTMLInputElement).disabled).toBe(true)
+  expect(screen.getByRole('link', { name: /^Compare 3/ }).getAttribute('href')).toBe('#/plans/compare/a,b,c')
+})

@@ -285,7 +285,6 @@ export const RECOVERY_SETTLED = [
 export type StaffSection = 'claims' | 'plans' | 'insurers' | 'team' | 'recovery'
 export type StaffRoute = { section: StaffSection; id?: string; action?: 'import' }
 
-export const isStaff = (user: User) => user.roles.includes('ADJUSTER') || user.roles.includes('ADMIN')
 export const isAdmin = (user: User) => user.roles.includes('ADMIN')
 /** An admin without an insurer looks after the whole marketplace. */
 export const isPlatformAdmin = (user: User) => isAdmin(user) && user.insurerId === null

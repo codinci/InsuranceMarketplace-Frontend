@@ -2,8 +2,10 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { followUp, loadInbox, passwordProblem, takeResetToken } from './account-services'
-import { ForgotPassword, InboxPage, ResetPassword, useResetToken } from './account-services-pages'
+import { passwordProblem, takeResetToken } from './account-services'
+import { ForgotPassword, ResetPassword, useResetToken } from './account-services-pages'
+import { followUp, loadInbox, readable } from './inbox-data'
+import { InboxPage } from './inbox-page'
 
 const TOKEN = 'Ab_-'.repeat(10) + 'xyz'
 const NEW_PASSWORD = 'a-brand-new-password'
@@ -53,6 +55,13 @@ describe('inbox', () => {
     expect(document.querySelector('.inbox img')).toBeNull()
     const links = within(screen.getByRole('list')).getAllByRole('link')
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['#/claims'])
+  })
+
+  it('writes dates and amounts like the rest of the app, and leaves policy numbers alone', () => {
+    expect(readable('We received KES 8049.95 for POL-BAOBAB-2026-000002, from 2027-01-01 to 2027-12-31.')).toBe(
+      'We received KES\u00a08,049.95 for POL-BAOBAB-2026-000002, from 1 Jan 2027 to 31 Dec 2027.',
+    )
+    expect(readable('KES 1,200 is due.')).toBe('KES 1,200 is due.')
   })
 
   it('moves between pages and puts focus on the new one', async () => {

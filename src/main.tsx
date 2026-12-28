@@ -1,25 +1,27 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowRight,
-  CircleHelp,
   Eye,
   EyeOff,
-  LockKeyhole,
-  Mail,
   X,
-  ShieldCheck,
   CircleAlert,
-  LogOut,
 } from 'lucide-react'
-import '@fontsource-variable/dm-sans'
-import '@fontsource-variable/fraunces'
+import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
 import { ForgotPassword, ResetPassword, useResetToken } from './account-services-pages'
-import { login, register, logout, subscribe, type User } from './auth'
+import { isStaff, login, register, logout, subscribe, type User } from './auth'
+import { Brand } from './brand'
+import { page, PageBoundary } from './page-loader'
 import './style.css'
-import Dashboard from './Dashboard'
-import StaffDashboard from './staff-dashboard'
-import { isStaff } from './staff-data'
+
+// Neither workspace is part of the sign-in page's download.
+const Dashboard = page(() => import('./Dashboard').then((m) => m.default))
+const StaffDashboard = page(() => import('./staff-dashboard').then((m) => m.default))
+
+const Opening = () => (
+  <p className="opening" role="status">
+    Opening your account…
+  </p>
+)
 
 export function App() {
   const [join, setJoin] = useState(false)
@@ -118,21 +120,32 @@ export function App() {
   }
   // A reset link comes before a session that is open in this tab.
   if (!resetting && user?.roles.includes('CUSTOMER')) {
-    return <Dashboard user={user} onLogout={signOut} />
+    return (
+      <PageBoundary place="customer">
+        <Suspense fallback={<Opening />}>
+          <Dashboard user={user} onLogout={signOut} />
+        </Suspense>
+      </PageBoundary>
+    )
   }
   if (!resetting && user && isStaff(user)) {
-    return <StaffDashboard user={user} onLogout={signOut} />
+    return (
+      <PageBoundary place="staff">
+        <Suspense fallback={<Opening />}>
+          <StaffDashboard user={user} onLogout={signOut} />
+        </Suspense>
+      </PageBoundary>
+    )
   }
   return (
     <main>
       <section className="panel">
         <header>
           <div className="brand">
-            <img src="/sun.svg" alt="" />
-            Miale
+            <Brand />
+            <span className="brand-name">Miale</span>
           </div>
           <button className="help" onClick={() => open('Sign-in help')}>
-            <CircleHelp size={17} />
             Need help?
           </button>
         </header>
@@ -167,7 +180,6 @@ export function App() {
               <ForgotPassword onBack={() => setForgot(false)} />
             ) : user ? (
               <>
-                <ShieldCheck size={42} />
                 <h1 ref={heading} tabIndex={-1}>
                   Hello, {user.firstName}
                 </h1>
@@ -180,20 +192,21 @@ export function App() {
                   {user.email}
                 </div>
                 <button className="primary" onClick={signOut}>
-                  Sign out <LogOut size={18} />
+                  Sign out
                 </button>
               </>
             ) : (
               <>
                 <h1 ref={heading} tabIndex={-1}>
-                  {join ? 'Create account' : 'Welcome back'}
+                  {join ? 'Create account' : 'Sign in'}
                 </h1>
                 <p>
                   {join
-                    ? 'Use your email to set up your Miale account.'
-                    : 'Sign in to manage your health cover.'}
+                    ? 'One account to compare insurers, buy cover and claim on it.'
+                    : 'Compare medical cover from different insurers, buy a policy and follow your claims.'}
                 </p>
-                <form onSubmit={submit}>
+                {/* Someone about to sign in as a customer will need the dashboard next. */}
+                <form onSubmit={submit} onFocus={() => void Dashboard.preload().catch(() => {})}>
                   {join && (
                     <div className="names">
                       {['first', 'last'].map((k, i) => (
@@ -203,7 +216,6 @@ export function App() {
                             name={k + 'Name'}
                             maxLength={100}
                             autoComplete={i ? 'family-name' : 'given-name'}
-                            placeholder={i ? 'Otieno' : 'Amina'}
                             required
                           />
                         </label>
@@ -212,7 +224,6 @@ export function App() {
                   )}
                   <label htmlFor="email">Email address</label>
                   <div className="field">
-                    <Mail />
                     <input
                       id="email"
                       type="email"
@@ -220,12 +231,10 @@ export function App() {
                       autoComplete="email"
                       maxLength={254}
                       required
-                      placeholder="you@example.com"
                     />
                   </div>
                   <label htmlFor="password">Password</label>
                   <div className="field">
-                    <LockKeyhole />
                     <input
                       id="password"
                       type={visible ? 'text' : 'password'}
@@ -234,9 +243,6 @@ export function App() {
                       required
                       minLength={join ? 12 : 1}
                       maxLength={join ? 72 : undefined}
-                      placeholder={
-                        join ? 'Create a password' : 'Enter your password'
-                      }
                     />
                     <button
                       type="button"
@@ -274,7 +280,6 @@ export function App() {
                       : join
                         ? 'Create account'
                         : 'Sign in'}
-                    <ArrowRight size={19} />
                   </button>
                 </form>
                 <div className="switch">
@@ -297,16 +302,21 @@ export function App() {
         <footer>
           <span>© {new Date().getFullYear()} Miale</span>
           <button onClick={() => open('Privacy & security')}>
-            <LockKeyhole size={14} /> Privacy & security
+            Privacy & security
           </button>
         </footer>
       </section>
       <aside>
-        <div className="caption">
-          Health cover for
-          <br />
-          every season.
-        </div>
+        <p>
+          Acacia at dawn, Maasai Mara.{' '}
+          <a
+            href="https://unsplash.com/photos/acacia-tree-silhouetted-against-an-african-sunset-Q4QXdCCbVzI"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Catherine Merlin
+          </a>
+        </p>
       </aside>
       <dialog aria-labelledby="topic" ref={dialog}>
         <button

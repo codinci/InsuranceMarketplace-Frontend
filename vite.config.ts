@@ -1,5 +1,13 @@
 import { defineConfig } from 'vite'
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      output: {
+        // React changes rarely, so returning visitors keep it cached across releases.
+        manualChunks: (id) => (/node_modules\/(react|react-dom|scheduler)\//.test(id) ? 'react' : undefined),
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': {

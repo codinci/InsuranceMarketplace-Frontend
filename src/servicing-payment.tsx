@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { ArrowRight, CircleAlert } from 'lucide-react'
 import {
   claimLabel,
   formatTime,
@@ -16,7 +15,7 @@ import {
   type Payments,
   type PolicySummary,
 } from './dashboard-data'
-import { Async, dataOf, Facts, PageHead, Pill, SectionHead, useResource, type Resource } from './dashboard-parts'
+import { Async, dataOf, Facts, PageHead, PartialHistory, Pill, SectionHead, useResource, type Resource } from './dashboard-parts'
 import { canResume, paymentHref, paymentStory, relatedPayments, type PaymentRecord } from './servicing'
 import './servicing.css'
 
@@ -57,7 +56,7 @@ export function PaymentDetailPage(props: {
                 </p>
                 {canResume(data, policy?.status) && (
                   <a className="dash-button" href={link('policies', data.referenceId, 'pay')}>
-                    {unconfirmed ? 'Check this payment' : 'Pay premium'} <ArrowRight size={18} aria-hidden="true" />
+                    {unconfirmed ? 'Check this payment' : 'Pay premium'}
                   </a>
                 )}
               </div>
@@ -151,17 +150,5 @@ function Related({ history, payment }: { history: Payments; payment: Payment }) 
       {!related.length && !history.partial && <p>There are no others.</p>}
       {history.partial && <PartialHistory />}
     </>
-  )
-}
-
-/** Says plainly that a list of payments is not the whole list. */
-export function PartialHistory() {
-  return (
-    <p className="srv-partial">
-      <CircleAlert size={18} aria-hidden="true" />
-      <span>
-        <strong>This history is incomplete.</strong> Open Payments and choose Load more payments to check additional policies and claims.
-      </span>
-    </p>
   )
 }

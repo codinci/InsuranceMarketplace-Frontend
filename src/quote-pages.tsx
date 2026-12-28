@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowRight, Plus, X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import type { User } from './auth'
 import {
   formatDate,
@@ -57,9 +57,7 @@ export function QuoteFormPage(props: {
         title="Get a quote"
         text={
           plan && (
-            <>
-              <InsurerTag code={plan.insurerCode} name={plan.insurerName} /> {plan.name}
-            </>
+            <InsurerTag code={plan.insurerCode} name={`${plan.name}, ${plan.insurerName}`} />
           )
         }
         back={plan ? { href: link('plans', plan.id), text: 'Plan details' } : { href: link('plans'), text: 'All plans' }}
@@ -155,151 +153,173 @@ function QuoteForm(props: {
 
   return (
     <>
-      <form className="dash-form" ref={form} onSubmit={submit} noValidate aria-label="Quote details">
-        <section>
-          <SectionHead title="Cover" />
-          <Choice
-            legend="Who do you want to cover?"
-            options={(rules?.coverTypes ?? []).map((type) => ({ value: type, label: humanise(type), note: TYPE_NOTES[type] }))}
-            value={draft.coverType}
-            onValue={(coverType) => change({ coverType })}
-            error={errors.coverType}
-          />
-          <Field
-            label="Cover start date"
-            type="date"
-            min={min}
-            max={max}
-            value={draft.startDate}
-            onValue={(startDate) => change({ startDate })}
-            hint={`From ${formatDate(min)} to ${formatDate(max)}.`}
-            error={errors.startDate}
-          />
-        </section>
+      <div className="dash-feature">
+        <form className="dash-form" ref={form} onSubmit={submit} noValidate aria-label="Quote details">
+          <section>
+            <SectionHead title="Cover" />
+            <Choice
+              legend="Who do you want to cover?"
+              options={(rules?.coverTypes ?? []).map((type) => ({ value: type, label: humanise(type), note: TYPE_NOTES[type] }))}
+              value={draft.coverType}
+              onValue={(coverType) => change({ coverType })}
+              error={errors.coverType}
+            />
+            <Field
+              label="Cover start date"
+              type="date"
+              min={min}
+              max={max}
+              value={draft.startDate}
+              onValue={(startDate) => change({ startDate })}
+              hint={`From ${formatDate(min)} to ${formatDate(max)}.`}
+              error={errors.startDate}
+            />
+          </section>
 
-        <section>
-          <SectionHead title="Members" />
-          {!!rules && <Facts items={ageLimits(rules)} />}
-          {plan.ageBasis === 'NEXT_BIRTHDAY' && (
-            <p>This insurer goes by the age each person will turn on their next birthday after cover starts.</p>
-          )}
-          {people.map((person, i) => {
-            const isPrincipal = person.relationship === 'PRINCIPAL'
-            const birth = errors[`member:${i}:dateOfBirth`]
-            return (
-              <fieldset key={person.key} className="dash-person">
-                <legend>{isPrincipal ? 'Main member (you)' : titles[i]}</legend>
-                {isPrincipal && profile ? (
-                  <>
-                    <Facts
-                      items={[
-                        ['Date of birth', formatDate(profile.dateOfBirth)],
-                        ['Sex', humanise(profile.sex)],
-                      ]}
-                    />
-                    {birth && <FormAlert>{birth}</FormAlert>}
-                    <p className="dash-hint">
-                      From your profile, which must match the main member.{' '}
-                      <a href={link('account', undefined, 'edit')} onClick={() => (memory.returnTo = link('plans', plan.id, 'quote'))}>
-                        Change your profile
-                      </a>
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <Field
-                      label="Date of birth"
-                      type="date"
-                      max={day}
-                      value={person.dateOfBirth}
-                      onValue={(dateOfBirth) => changePerson(person.key, { dateOfBirth })}
-                      error={birth}
-                      autoFocus={person.key === added}
-                    />
-                    <SexChoice
-                      value={person.sex}
-                      onValue={(sex) => changePerson(person.key, { sex })}
-                      error={errors[`member:${i}:sex`]}
-                    />
-                    {person.relationship === 'CHILD' && rules?.childAge?.maxIfStudent != null && (
-                      <Check
-                        checked={person.student}
-                        onChecked={(student) => changePerson(person.key, { student })}
-                        hint={`Students can stay on the policy until ${rules.childAge.maxIfStudent}.${
-                          rules.childAge.studentEvidenceRequired ? ' The insurer may ask for proof.' : ''
-                        }`}
-                      >
-                        Is a student
-                      </Check>
-                    )}
-                    {!isPrincipal && (
-                      <button type="button" className="dash-link" onClick={() => remove(person.key)}>
-                        <X size={16} aria-hidden="true" /> Remove {titles[i]?.toLowerCase()}
-                      </button>
-                    )}
-                  </>
-                )}
-              </fieldset>
-            )
-          })}
-          {draft.coverType === 'FAMILY' && (
-            <div className="dash-actions" ref={adders} tabIndex={-1} role="group" aria-label="Add members">
-              {room.spouse && (
-                <button type="button" className="dash-plain" onClick={() => add('SPOUSE')}>
-                  <Plus size={17} aria-hidden="true" /> Add spouse
-                </button>
-              )}
-              {room.child && (
-                <button type="button" className="dash-plain" onClick={() => add('CHILD')}>
-                  <Plus size={17} aria-hidden="true" /> Add child
-                </button>
-              )}
-              {!room.spouse && !room.child && <p>You have added everyone this plan can cover.</p>}
-            </div>
-          )}
-          {errors.members && <FormAlert>{errors.members}</FormAlert>}
-        </section>
-
-        <section>
-          <SectionHead title="Benefits" />
-          {plan.modules.map((module) => {
-            const name = humanise(module.code)
-            if (module.mandatory && module.options.length === 1) {
+          <section>
+            <SectionHead title="Members" />
+            {!!rules && (
+              <p>This plan accepts: {ageLimits(rules).map(([who, ages]) => `${who} ${ages}`.toLowerCase()).join('; ')}.</p>
+            )}
+            {plan.ageBasis === 'NEXT_BIRTHDAY' && (
+              <p>This insurer goes by the age each person will turn on their next birthday after cover starts.</p>
+            )}
+            {people.map((person, i) => {
+              const isPrincipal = person.relationship === 'PRINCIPAL'
+              const birth = errors[`member:${i}:dateOfBirth`]
               return (
-                <p key={module.code} className="dash-included">
-                  <strong>{name}</strong>
-                  <span>Included: {levelText(plan, module.code, module.options[0]!.code)}</span>
-                </p>
+                <fieldset key={person.key} className="dash-person">
+                  <legend>{isPrincipal ? 'Main member (you)' : titles[i]}</legend>
+                  {isPrincipal && profile ? (
+                    <>
+                      <Facts
+                        items={[
+                          ['Date of birth', formatDate(profile.dateOfBirth)],
+                          ['Sex', humanise(profile.sex)],
+                        ]}
+                      />
+                      {birth && <FormAlert>{birth}</FormAlert>}
+                      <p className="dash-hint">
+                        From your profile, which must match the main member.{' '}
+                        <a href={link('account', undefined, 'edit')} onClick={() => (memory.returnTo = link('plans', plan.id, 'quote'))}>
+                          Change your profile
+                        </a>
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <Field
+                        label="Date of birth"
+                        type="date"
+                        max={day}
+                        value={person.dateOfBirth}
+                        onValue={(dateOfBirth) => changePerson(person.key, { dateOfBirth })}
+                        error={birth}
+                        autoFocus={person.key === added}
+                      />
+                      <SexChoice
+                        value={person.sex}
+                        onValue={(sex) => changePerson(person.key, { sex })}
+                        error={errors[`member:${i}:sex`]}
+                      />
+                      {person.relationship === 'CHILD' && rules?.childAge?.maxIfStudent != null && (
+                        <Check
+                          checked={person.student}
+                          onChecked={(student) => changePerson(person.key, { student })}
+                          hint={`Students can stay on the policy until ${rules.childAge.maxIfStudent}.${
+                            rules.childAge.studentEvidenceRequired ? ' The insurer may ask for proof.' : ''
+                          }`}
+                        >
+                          Is a student
+                        </Check>
+                      )}
+                      {!isPrincipal && (
+                        <button type="button" className="dash-link" onClick={() => remove(person.key)}>
+                          <X size={16} aria-hidden="true" /> Remove {titles[i]?.toLowerCase()}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </fieldset>
               )
-            }
-            const levels = module.options.map((option) => ({
-              value: option.code,
-              label: levelText(plan, module.code, option.code),
-            }))
-            return (
-              <Choice
-                key={module.code}
-                legend={module.mandatory ? name : `${name} (optional)`}
-                options={module.mandatory ? levels : [{ value: '', label: 'Leave out' }, ...levels]}
-                value={draft.modules[module.code] ?? (module.mandatory ? undefined : '')}
-                onValue={(code) => change({ modules: { ...draft.modules, [module.code]: code } })}
-                error={errors[`module:${module.code}`]}
-              />
-            )
-          })}
-          <a className="dash-link" href={link('plans', plan.id)}>
-            See what each benefit covers
-          </a>
-        </section>
+            })}
+            {draft.coverType === 'FAMILY' && (
+              <div className="dash-actions" ref={adders} tabIndex={-1} role="group" aria-label="Add members">
+                {room.spouse && (
+                  <button type="button" className="dash-plain" onClick={() => add('SPOUSE')}>
+                    <Plus size={17} aria-hidden="true" /> Add spouse
+                  </button>
+                )}
+                {room.child && (
+                  <button type="button" className="dash-plain" onClick={() => add('CHILD')}>
+                    <Plus size={17} aria-hidden="true" /> Add child
+                  </button>
+                )}
+                {!room.spouse && !room.child && <p>You have added everyone this plan can cover.</p>}
+              </div>
+            )}
+            {errors.members && <FormAlert>{errors.members}</FormAlert>}
+          </section>
 
-        {refused && <FormAlert>{refused.message}</FormAlert>}
-        <div className="dash-actions">
-          <button className="dash-button" disabled={busy}>
-            {busy ? 'Getting your quote…' : 'Get my quote'} <ArrowRight size={18} aria-hidden="true" />
-          </button>
-          <p>The insurer sets the price. Asking for a quote commits you to nothing.</p>
-        </div>
-      </form>
+          <section>
+            <SectionHead title="Benefits" />
+            {plan.modules.map((module) => {
+              const name = humanise(module.code)
+              if (module.mandatory && module.options.length === 1) {
+                return (
+                  <p key={module.code} className="dash-included">
+                    <strong>{name}</strong>
+                    <span>Included: {levelText(plan, module.code, module.options[0]!.code)}</span>
+                  </p>
+                )
+              }
+              const levels = module.options.map((option) => ({
+                value: option.code,
+                label: levelText(plan, module.code, option.code),
+              }))
+              return (
+                <Choice
+                  key={module.code}
+                  legend={module.mandatory ? name : `${name} (optional)`}
+                  options={module.mandatory ? levels : [{ value: '', label: 'Leave out' }, ...levels]}
+                  value={draft.modules[module.code] ?? (module.mandatory ? undefined : '')}
+                  onValue={(code) => change({ modules: { ...draft.modules, [module.code]: code } })}
+                  error={errors[`module:${module.code}`]}
+                />
+              )
+            })}
+            <a className="dash-link" href={link('plans', plan.id)}>
+              See what each benefit covers
+            </a>
+          </section>
+
+          {refused && <FormAlert>{refused.message}</FormAlert>}
+          <div className="dash-actions">
+            <button className="dash-button" disabled={busy}>
+              {busy ? 'Getting your quote…' : 'Get my quote'}
+            </button>
+            <p>The insurer sets the price. Asking for a quote commits you to nothing.</p>
+          </div>
+        </form>
+        <section className="dash-choices" aria-label="Your choices so far">
+          <SectionHead title="Your choices" />
+          <Facts
+            items={[
+              ['Cover', humanise(draft.coverType) || 'Not chosen'],
+              ['Starts', draft.startDate ? formatDate(draft.startDate) : 'Not chosen'],
+              ['Members', titles.map((title) => title.replace('Main member', 'You')).join(', ')],
+              ...plan.modules.map((module): [string, string] => {
+                const only = module.mandatory && module.options.length === 1 ? module.options[0]!.code : ''
+                const code = draft.modules[module.code] || only
+                return [
+                  humanise(module.code),
+                  code ? levelText(plan, module.code, code) : module.mandatory ? 'Not chosen' : 'Left out',
+                ]
+              }),
+            ]}
+          />
+        </section>
+      </div>
       <PhotoCredits codes={[plan.insurerCode]} />
     </>
   )
@@ -624,35 +644,37 @@ function PurchaseForm(props: Omit<QuotePageProps, 'quote' | 'plan' | 'profile'> 
   }
 
   return (
-    <form className="dash-form" ref={form} onSubmit={submit} noValidate aria-label="Buy this policy">
+    <form className="dash-form dash-form-wide" ref={form} onSubmit={submit} noValidate aria-label="Buy this policy">
       <section>
         <SectionHead title="Confirm everyone’s name" />
         <p>Enter names exactly as they appear on each person’s ID or birth certificate.</p>
-        {quote.members.map((member, i) => (
-          <fieldset key={i} className="dash-person">
-            <legend>
-              {titles[i]}, born {formatDate(member.dateOfBirth)}
-            </legend>
-            <div className="dash-pair">
-              <Field
-                label="First name"
-                value={names[i]!.firstName}
-                onValue={(firstName) => rename(i, { firstName })}
-                error={errors[`name:${i}:firstName`]}
-                maxLength={100}
-                autoComplete="off"
-              />
-              <Field
-                label="Last name"
-                value={names[i]!.lastName}
-                onValue={(lastName) => rename(i, { lastName })}
-                error={errors[`name:${i}:lastName`]}
-                maxLength={100}
-                autoComplete="off"
-              />
-            </div>
-          </fieldset>
-        ))}
+        <div className="dash-people">
+          {quote.members.map((member, i) => (
+            <fieldset key={i} className="dash-person">
+              <legend>
+                {titles[i]}, born {formatDate(member.dateOfBirth)}
+              </legend>
+              <div className="dash-pair">
+                <Field
+                  label="First name"
+                  value={names[i]!.firstName}
+                  onValue={(firstName) => rename(i, { firstName })}
+                  error={errors[`name:${i}:firstName`]}
+                  maxLength={100}
+                  autoComplete="off"
+                />
+                <Field
+                  label="Last name"
+                  value={names[i]!.lastName}
+                  onValue={(lastName) => rename(i, { lastName })}
+                  error={errors[`name:${i}:lastName`]}
+                  maxLength={100}
+                  autoComplete="off"
+                />
+              </div>
+            </fieldset>
+          ))}
+        </div>
         <Check checked={checked} onChecked={setChecked} error={errors.checked}>
           I have checked that {names.length > 1 ? 'these names are' : 'this name is'} correct
         </Check>
@@ -692,7 +714,7 @@ function PurchaseForm(props: Omit<QuotePageProps, 'quote' | 'plan' | 'profile'> 
       )}
       <div className="dash-actions">
         <button className="dash-button" disabled={busy}>
-          {busy ? 'Creating your policy…' : 'Buy policy'} <ArrowRight size={18} aria-hidden="true" />
+          {busy ? 'Creating your policy…' : 'Buy policy'}
         </button>
         <p>
           You pay {money(quote.premium.annualPremium, quote.premium.currency)} on the next page. Cover needs that payment.

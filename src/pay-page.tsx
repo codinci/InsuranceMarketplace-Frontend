@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, RotateCw } from 'lucide-react'
+import { RotateCw } from 'lucide-react'
 import {
   DashboardError,
   formatDate,
@@ -218,12 +218,12 @@ export function PayPage(props: {
                 )}
                 {stage === 'active' && (
                   <a className="dash-button" href={link('policies', policy.id)}>
-                    View your policy <ArrowRight size={18} aria-hidden="true" />
+                    View your policy
                   </a>
                 )}
                 {(stage === 'cancelled' || stage === 'expired') && (
                   <a className="dash-button" href={link('plans')}>
-                    Browse plans <ArrowRight size={18} aria-hidden="true" />
+                    Browse plans
                   </a>
                 )}
               </section>

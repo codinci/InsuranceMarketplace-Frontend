@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowRight, CircleAlert, CircleCheck, CircleX, FileText, Flag } from 'lucide-react'
+import { CircleAlert, CircleCheck, CircleX, FileText, Flag } from 'lucide-react'
 import {
   fileSize,
   formatDate,
@@ -440,7 +440,7 @@ function DecisionPanel(props: {
         {props.admin && (
           <div className="dash-actions">
             <a className="dash-button" href={staffLink('recovery', claim.id)}>
-              Recover payout <ArrowRight size={18} aria-hidden="true" />
+              Recover payout
             </a>
           </div>
         )}
