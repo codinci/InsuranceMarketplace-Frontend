@@ -310,6 +310,20 @@ describe('profile', () => {
 })
 
 describe('quote', () => {
+  it('lists the choices made so far beside the form', async () => {
+    const ui = userEvent.setup()
+    show('#/plans/plan1/quote')
+    const start = await screen.findByLabelText('Cover start date')
+    const choices = screen.getByRole('region', { name: 'Your choices so far' })
+    expect(choices.textContent).toContain('StartsNot chosen')
+    date(start, START)
+    await ui.click(screen.getByRole('radio', { name: /^Family/ }))
+    await ui.click(screen.getByRole('button', { name: 'Add spouse' }))
+    expect(choices.textContent).not.toContain('StartsNot chosen')
+    expect(choices.textContent).toContain('CoverFamily')
+    expect(choices.textContent).toMatch(/MembersYou.*, Spouse/)
+  })
+
   it('keeps the answers and marks the member the insurer refused', async () => {
     const ui = userEvent.setup()
     show('#/plans/plan1/quote')

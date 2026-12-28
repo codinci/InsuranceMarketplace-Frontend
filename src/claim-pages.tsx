@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowRight, Check as Tick, CircleAlert, Paperclip } from 'lucide-react'
+import { Check as Tick, CircleAlert, Paperclip } from 'lucide-react'
 import {
   count,
   DashboardError,
@@ -14,8 +14,9 @@ import {
   type ClaimDocument,
   type ClaimPolicy,
 } from './dashboard-data'
-import { Async, dataOf, Empty, Facts, PageHead, SectionHead, useResource, type Resource } from './dashboard-parts'
-import { ClaimPage, DocumentList } from './dashboard-views'
+import { Async, dataOf, Empty, Facts, PageHead, SectionHead, Terms, useResource, type Resource } from './dashboard-parts'
+import { ClaimPage, DocumentList } from './claim-view'
+import { claimWindow } from './claim-window'
 import { Check, Choice, Field, FormAlert, useErrorFocus, useMounted } from './forms'
 import { asError, type Errors } from './journey'
 import {
@@ -28,7 +29,6 @@ import {
   claimErrors,
   claimInput,
   claimMessage,
-  claimWindow,
   conditionTags,
   coverOf,
   documentTypes,
@@ -225,148 +225,158 @@ function DraftForm(props: FormPageProps & {
   const tags = policy ? [...new Set([...conditionTags(policy), ...form.tags])] : []
   const notes = policy ? benefitNotes(policy, form.benefit) : []
   return (
-    <form className="dash-form" ref={element} onSubmit={submit} noValidate aria-label="Claim details">
-      <section>
-        <SectionHead title="Who and what" />
-        {only ? (
-          <Facts
-            items={[
-              ['Policy', nameOf(only, catalogue)],
-              ['Policy number', only.policyNumber],
-            ]}
-          />
-        ) : (
-          <Choice
-            legend="Which policy is this claim for?"
-            options={policies.map((item) => ({ value: item.policyId, label: nameOf(item, catalogue), note: item.policyNumber }))}
-            value={form.policyId}
-            onValue={choosePolicy}
-            error={errors.policyId}
-          />
-        )}
-        {policy && (
-          <>
-            <Choice
-              legend="Who received care?"
-              options={policy.members.map((member) => ({
-                value: member.memberNumber,
-                label: `${member.firstName} ${member.lastName}`,
-                note: member.relationship === 'PRINCIPAL' ? 'Main member' : humanise(member.relationship),
-              }))}
-              value={form.memberId}
-              onValue={(memberId) => change({ memberId })}
-              error={errors.memberId}
+    <div className="dash-feature">
+      <form className="dash-form" ref={element} onSubmit={submit} noValidate aria-label="Claim details">
+        <section>
+          <SectionHead title="Who and what" />
+          {only ? (
+            <Facts
+              items={[
+                ['Policy', nameOf(only, catalogue)],
+                ['Policy number', only.policyNumber],
+              ]}
             />
-            <Labelled label="Benefit" hint={notes.length ? notes.join(' ') : 'Only benefits on this policy are listed.'} error={errors.benefit}>
-              {(ids) => (
-                <select {...ids} value={form.benefit} onChange={(event) => change({ benefit: event.target.value })}>
-                  <option value="">Choose a benefit</option>
-                  {claimables(policy).map((group) => (
-                    <optgroup key={group.module} label={humanise(group.module)}>
-                      {group.items.map((item) => (
-                        <option key={item.key} value={item.key}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              )}
-            </Labelled>
-          </>
-        )}
-      </section>
-
-      <section>
-        <SectionHead title="What happened" />
-        <Field
-          label="Date of care or incident"
-          type="date"
-          min={window_?.min}
-          max={window_?.max}
-          value={form.incidentDate}
-          onValue={(incidentDate) => change({ incidentDate })}
-          hint={window_ ? `From ${formatDate(window_.min)} to ${formatDate(window_.max)} for this policy.` : 'Choose a policy first.'}
-          error={errors.incidentDate}
-        />
-        <Choice
-          legend="Why was care needed?"
-          options={[
-            { value: 'ILLNESS', label: 'Illness or planned care' },
-            { value: 'ACCIDENT', label: 'Accident' },
-          ]}
-          value={form.cause}
-          onValue={(cause) => change({ cause: cause as ClaimForm['cause'] })}
-          error={errors.cause}
-        />
-        <Choice
-          legend="Did it involve surgery?"
-          options={[
-            { value: 'YES', label: 'Yes' },
-            { value: 'NO', label: 'No' },
-          ]}
-          value={form.surgical}
-          onValue={(surgical) => change({ surgical: surgical as ClaimForm['surgical'] })}
-          error={errors.surgical}
-        />
-        {tags.length > 0 && (
-          <fieldset className="claim-tags">
-            <legend>Was it linked to any of these?</legend>
-            <p className="dash-hint">Choose up to 10. Waiting periods can depend on your answer. Leave them empty if none apply.</p>
-            {tags.map((tag) => (
-              <Check
-                key={tag}
-                checked={form.tags.includes(tag)}
-                disabled={form.tags.length >= 10 && !form.tags.includes(tag)}
-                onChecked={(on) => change({ tags: on ? [...form.tags, tag] : form.tags.filter((item) => item !== tag) })}
-              >
-                {tagLabel(tag)}
-              </Check>
-            ))}
-          </fieldset>
-        )}
-        <Field
-          label="Hospital, clinic or other provider"
-          value={form.providerName}
-          onValue={(providerName) => change({ providerName })}
-          error={errors.providerName}
-          maxLength={120}
-          autoComplete="off"
-        />
-        <Labelled label="Describe what happened" hint={`${2000 - form.description.length} characters left.`} error={errors.description}>
-          {(ids) => (
-            <textarea
-              {...ids}
-              rows={5}
-              maxLength={2000}
-              value={form.description}
-              onChange={(event) => change({ description: event.target.value })}
+          ) : (
+            <Choice
+              legend="Which policy is this claim for?"
+              options={policies.map((item) => ({ value: item.policyId, label: nameOf(item, catalogue), note: item.policyNumber }))}
+              value={form.policyId}
+              onValue={choosePolicy}
+              error={errors.policyId}
             />
           )}
-        </Labelled>
-        <Field
-          label={`Amount claimed (${currency})`}
-          inputMode="decimal"
-          value={form.amount}
-          onValue={(amount) => change({ amount })}
-          hint="The total on your receipt or invoice, for example 3,500.00. Your insurer works out what is payable."
-          error={errors.amount}
-          maxLength={20}
-          autoComplete="off"
-        />
-      </section>
+          {policy && (
+            <>
+              <Choice
+                legend="Who received care?"
+                options={policy.members.map((member) => ({
+                  value: member.memberNumber,
+                  label: `${member.firstName} ${member.lastName}`,
+                  note: member.relationship === 'PRINCIPAL' ? 'Main member' : humanise(member.relationship),
+                }))}
+                value={form.memberId}
+                onValue={(memberId) => change({ memberId })}
+                error={errors.memberId}
+              />
+              <Labelled label="Benefit" hint={notes.length ? notes.join(' ') : 'Only benefits on this policy are listed.'} error={errors.benefit}>
+                {(ids) => (
+                  <select {...ids} value={form.benefit} onChange={(event) => change({ benefit: event.target.value })}>
+                    <option value="">Choose a benefit</option>
+                    {claimables(policy).map((group) => (
+                      <optgroup key={group.module} label={humanise(group.module)}>
+                        {group.items.map((item) => (
+                          <option key={item.key} value={item.key}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                )}
+              </Labelled>
+            </>
+          )}
+        </section>
 
-      {refused && <FormAlert>{refused.message}</FormAlert>}
-      <div className="dash-actions">
-        <button className="dash-button" disabled={busy}>
-          {busy ? 'Saving…' : 'Save draft and continue'}
-        </button>
-        <a className="dash-link" href={props.cancelHref} onClick={() => !sending.current && memory.delete(memoryKey)}>
-          {claim ? 'Discard changes' : 'Cancel'}
-        </a>
-        <p>Nothing is sent to your insurer yet. Until you save, your answers stay in this tab only.</p>
-      </div>
-    </form>
+        <section>
+          <SectionHead title="What happened" />
+          <Field
+            label="Date of care or incident"
+            type="date"
+            min={window_?.min}
+            max={window_?.max}
+            value={form.incidentDate}
+            onValue={(incidentDate) => change({ incidentDate })}
+            hint={window_ ? `From ${formatDate(window_.min)} to ${formatDate(window_.max)} for this policy.` : 'Choose a policy first.'}
+            error={errors.incidentDate}
+          />
+          <Choice
+            legend="Why was care needed?"
+            options={[
+              { value: 'ILLNESS', label: 'Illness or planned care' },
+              { value: 'ACCIDENT', label: 'Accident' },
+            ]}
+            value={form.cause}
+            onValue={(cause) => change({ cause: cause as ClaimForm['cause'] })}
+            error={errors.cause}
+          />
+          <Choice
+            legend="Did it involve surgery?"
+            options={[
+              { value: 'YES', label: 'Yes' },
+              { value: 'NO', label: 'No' },
+            ]}
+            value={form.surgical}
+            onValue={(surgical) => change({ surgical: surgical as ClaimForm['surgical'] })}
+            error={errors.surgical}
+          />
+          {tags.length > 0 && (
+            <fieldset className="claim-tags">
+              <legend>Was it linked to any of these?</legend>
+              <p className="dash-hint">Choose up to 10. Waiting periods can depend on your answer. Leave them empty if none apply.</p>
+              {tags.map((tag) => (
+                <Check
+                  key={tag}
+                  checked={form.tags.includes(tag)}
+                  disabled={form.tags.length >= 10 && !form.tags.includes(tag)}
+                  onChecked={(on) => change({ tags: on ? [...form.tags, tag] : form.tags.filter((item) => item !== tag) })}
+                >
+                  {tagLabel(tag)}
+                </Check>
+              ))}
+            </fieldset>
+          )}
+          <Field
+            label="Hospital, clinic or other provider"
+            value={form.providerName}
+            onValue={(providerName) => change({ providerName })}
+            error={errors.providerName}
+            maxLength={120}
+            autoComplete="off"
+          />
+          <Labelled label="Describe what happened" hint={`${2000 - form.description.length} characters left.`} error={errors.description}>
+            {(ids) => (
+              <textarea
+                {...ids}
+                rows={5}
+                maxLength={2000}
+                value={form.description}
+                onChange={(event) => change({ description: event.target.value })}
+              />
+            )}
+          </Labelled>
+          <Field
+            label={`Amount claimed (${currency})`}
+            inputMode="decimal"
+            value={form.amount}
+            onValue={(amount) => change({ amount })}
+            hint="The total on your receipt or invoice, for example 3,500.00. Your insurer works out what is payable."
+            error={errors.amount}
+            maxLength={20}
+            autoComplete="off"
+          />
+        </section>
+
+        {refused && <FormAlert>{refused.message}</FormAlert>}
+        <div className="dash-actions">
+          <button className="dash-button" disabled={busy}>
+            {busy ? 'Saving…' : 'Save draft and continue'}
+          </button>
+          <a className="dash-link" href={props.cancelHref} onClick={() => !sending.current && memory.delete(memoryKey)}>
+            {claim ? 'Discard changes' : 'Cancel'}
+          </a>
+          <p>Nothing is sent to your insurer yet. Until you save, your answers stay in this tab only.</p>
+        </div>
+      </form>
+      {policy?.termsSnapshot ? (
+        <Terms {...policy.termsSnapshot} aside />
+      ) : (
+        <section>
+          <SectionHead title="Waiting periods" />
+          <p>Choose a policy to see its waiting periods, filing time and exclusions.</p>
+        </section>
+      )}
+    </div>
   )
 }
 
@@ -670,7 +680,7 @@ export function ClaimRecord(props: {
           </div>
           {status === 'REJECTED' && (
             <a className="dash-link" href={link('claims', undefined, 'new')}>
-              Start a new claim <ArrowRight size={16} aria-hidden="true" />
+              Start a new claim
             </a>
           )}
           {draft && (
@@ -684,44 +694,48 @@ export function ClaimRecord(props: {
       below={
         draft ? (
           <>
-            {papers}
-            <section className="claim-step">
-              <SectionHead title="Check and submit" />
-              <Async resource={policy} what="your policy’s terms" rows={2}>
-                {(terms) =>
-                  attached ? (
-                    <SubmitDraft
-                      // A new document needs a fresh confirmation.
-                      key={attached.length}
-                      ready={readiness(current!, terms, attached, day)}
-                      editHref={link('claims', claimId, 'edit')}
-                      busy={busy === 'submit'}
-                      disabled={locked}
-                      onSubmit={() => move('submit')}
-                    />
-                  ) : (
-                    <p>You can submit once your documents have loaded.</p>
-                  )
-                }
-              </Async>
-              {problems}
-              {withdraw}
-            </section>
+            <div className="dash-columns">
+              {papers}
+              <section className="claim-step">
+                <SectionHead title="Check and submit" />
+                <Async resource={policy} what="your policy’s terms" rows={2}>
+                  {(terms) =>
+                    attached ? (
+                      <SubmitDraft
+                        // A new document needs a fresh confirmation.
+                        key={attached.length}
+                        ready={readiness(current!, terms, attached, day)}
+                        editHref={link('claims', claimId, 'edit')}
+                        busy={busy === 'submit'}
+                        disabled={locked}
+                        onSubmit={() => move('submit')}
+                      />
+                    ) : (
+                      <p>You can submit once your documents have loaded.</p>
+                    )
+                  }
+                </Async>
+                {problems}
+                {withdraw}
+              </section>
+            </div>
           </>
         ) : asked ? (
           <>
-            {papers}
-            <section className="claim-step">
-              <SectionHead title="Send your response" />
-              <Respond
-                added={addedSinceRequest(dataOf(history.resource), attached).length}
-                busy={busy === 'respond'}
-                disabled={locked}
-                onSend={() => move('respond')}
-              />
-              {problems}
-              {withdraw}
-            </section>
+            <div className="dash-columns">
+              {papers}
+              <section className="claim-step">
+                <SectionHead title="Send your response" />
+                <Respond
+                  added={addedSinceRequest(dataOf(history.resource), attached).length}
+                  busy={busy === 'respond'}
+                  disabled={locked}
+                  onSend={() => move('respond')}
+                />
+                {problems}
+                {withdraw}
+              </section>
+            </div>
           </>
         ) : (
           (withdraw || problems) && (
@@ -824,11 +838,11 @@ function Respond(props: { added: number; busy: boolean; disabled: boolean; onSen
       onSubmit={(event) => {
         event.preventDefault()
         if (props.added || nothing) props.onSend()
-        else setError('Add a document above, or confirm that you have nothing to add.')
+        else setError('Add a document, or confirm that you have nothing to add.')
       }}
     >
       <p>
-        A response can only carry documents. If your insurer asked a question, write the answer in a document and add it above. Your
+        A response can only carry documents. If your insurer asked a question, write the answer in a document and add it under Supporting documents. Your
         claim then goes back for review, and you can’t add more unless they ask again.
       </p>
       {props.added > 0 ? (

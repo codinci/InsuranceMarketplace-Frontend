@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 import Dashboard from './Dashboard'
 import type { Catalogue, Claim, Payment, PolicyDetail, PolicySummary } from './dashboard-data'
 import { CoverTimeline, type Resource } from './dashboard-parts'
-import { ClaimPage, Overview, PlanPage, PlansPage, PolicyPage, type OverviewProps } from './dashboard-views'
+import { ClaimPage } from './claim-view'
+import { Overview, PlanPage, PlansPage, PolicyPage, type OverviewProps } from './dashboard-views'
 
 const DAY = '2026-06-15'
 const user = {

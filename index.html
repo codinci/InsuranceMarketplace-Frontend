@@ -6,6 +6,16 @@
     <link rel="icon" href="/sun.svg" />
     <meta name="theme-color" content="#123f35" />
     <title>Miale | Health insurance</title>
+    <!-- Every visit starts at sign-in, so its font and photo are fetched beside the code, not after it. -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2"
+    />
+    <link rel="preload" as="image" href="/src/assets/maasai-mara-small.webp" media="(max-width: 800px)" />
+    <link rel="preload" as="image" href="/src/assets/maasai-mara.webp" media="(min-width: 800.1px)" />
   </head>
   <body style="margin: 0">
     <div id="root"></div>

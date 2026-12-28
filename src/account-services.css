@@ -9,8 +9,8 @@
     display: none;
   }
   .dash .dash-inbox[aria-current] {
-    border-radius: 8px;
-    background: #e4ece1;
+    border-radius: 4px;
+    background: #2c5a4e;
   }
 }
 .inbox {
@@ -34,7 +34,7 @@
   font-size: 17px;
 }
 .inbox time {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--muted);
 }
 .dash .inbox li p {
@@ -51,7 +51,7 @@
   justify-content: space-between;
   gap: 16px;
   margin-top: 16px;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--muted);
 }
 .inbox-pages button:disabled {
@@ -72,7 +72,7 @@
   display: flex;
   min-height: 32px;
   margin: -14px 0 14px auto;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--leaf);
   text-decoration: underline;
   text-underline-offset: 4px;

@@ -283,6 +283,9 @@ type Page<T> = { content: T[]; totalPages: number }
 /** The gateway allows a burst of 100 requests, and payments need one request per reference. */
 export const PAYMENT_LOOKUPS = 30
 const LOOKUPS_AT_ONCE = 5
+/** The overview shows only a few payments, so it looks up only the policies and claims that matter most. */
+export const OVERVIEW_LOOKUPS = 8
+const HISTORY = '/api/v1/payments#'
 const PAID_OUT = ['APPROVED', 'PAYOUT_PENDING', 'PAID', 'PAYOUT_FAILED']
 
 /** One try at paying a premium. The key makes a repeat return the first result, not charge again. */
@@ -294,6 +297,10 @@ export type PayAttempt = {
 }
 
 export type Api = ReturnType<typeof createApi>
+
+/** Results of cached reads that have arrived, so a page seen before is drawn at once and not as a loading state. */
+const arrived = new WeakMap<Promise<unknown>, { data: unknown }>()
+export const arrivedData = <T,>(pending: Promise<T>) => arrived.get(pending) as { data: T } | undefined
 
 /** Caches each successful read until clear(), so moving between views does not refetch. */
 export function createApi(fetcher: Fetcher) {
@@ -327,9 +334,12 @@ export function createApi(fetcher: Fetcher) {
     if (hit) return hit as Promise<T>
     const pending = load()
     cache.set(key, pending)
-    pending.catch(() => {
-      if (cache.get(key) === pending) cache.delete(key)
-    })
+    pending.then(
+      (data) => arrived.set(pending, { data }),
+      () => {
+        if (cache.get(key) === pending) cache.delete(key)
+      },
+    )
     return pending
   }
 
@@ -361,6 +371,7 @@ export function createApi(fetcher: Fetcher) {
   /** Forgets the claim list, and what one claim has paid out. */
   function forgetClaims(claimId?: string) {
     cache.delete('/api/v1/claims')
+    for (const key of [...cache.keys()]) if (key.startsWith(HISTORY)) cache.delete(key)
     if (claimId) cache.delete(`/api/v1/payments?referenceId=${id(claimId)}`)
   }
 
@@ -477,25 +488,29 @@ export function createApi(fetcher: Fetcher) {
       items: await read<Payment[]>(`/api/v1/payments?referenceId=${id(referenceId)}`),
       partial: false,
     }),
-    async payments(limit = PAYMENT_LOOKUPS): Promise<Payments> {
-      const [ownPolicies, ownClaims] = await Promise.all([policies(), claims()])
-      const references = [
-        ...sortPolicies(ownPolicies, today()).map((policy) => policy.id),
-        ...ownClaims.filter((claim) => PAID_OUT.includes(claim.status)).map((claim) => claim.id),
-      ]
-      const wanted = references.slice(0, limit)
-      const items: Payment[] = []
-      for (let i = 0; i < wanted.length; i += LOOKUPS_AT_ONCE) {
-        const batch = await Promise.all(
-          wanted
-            .slice(i, i + LOOKUPS_AT_ONCE)
-            .map((reference) => get<Payment[]>(`/api/v1/payments?referenceId=${id(reference)}`)),
-        )
-        items.push(...batch.flat())
-      }
-      items.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      return { items, partial: references.length > wanted.length }
-    },
+    payments: (limit = PAYMENT_LOOKUPS) =>
+      cached(HISTORY + limit, async (): Promise<Payments> => {
+        const [ownPolicies, ownClaims] = await Promise.all([policies(), claims()])
+        // Unpaid policies first: whether their premium has arrived decides what the customer is asked to do.
+        const sorted = sortPolicies(ownPolicies, today())
+        const unpaid = (policy: PolicySummary) => policy.status === 'PENDING_PAYMENT'
+        const references = [
+          ...[...sorted.filter(unpaid), ...sorted.filter((policy) => !unpaid(policy))].map((policy) => policy.id),
+          ...ownClaims.filter((claim) => PAID_OUT.includes(claim.status)).map((claim) => claim.id),
+        ]
+        const wanted = references.slice(0, limit)
+        const items: Payment[] = []
+        for (let i = 0; i < wanted.length; i += LOOKUPS_AT_ONCE) {
+          const batch = await Promise.all(
+            wanted
+              .slice(i, i + LOOKUPS_AT_ONCE)
+              .map((reference) => get<Payment[]>(`/api/v1/payments?referenceId=${id(reference)}`)),
+          )
+          items.push(...batch.flat())
+        }
+        items.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        return { items, partial: references.length > wanted.length }
+      }),
   }
 }
 
@@ -504,51 +519,51 @@ export function createApi(fetcher: Fetcher) {
 const ZONE = 'Africa/Nairobi'
 const DAY = 86_400_000
 
+// Made once: building a formatter costs far more than using it, and long lists format every row.
+const ISO_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
+const dayFormat = (timeZone: string) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'short', year: 'numeric' })
+const CALENDAR_DAY = dayFormat('UTC')
+const LOCAL_DAY = dayFormat(ZONE)
+const LOCAL_TIME = new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' })
+const WHOLE = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 })
+const CENTS = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
 /** The insurer's business date, as YYYY-MM-DD. */
-export function today(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now)
-}
+export const today = (now = new Date()): string => ISO_DAY.format(now)
 
 export function formatDate(value: string | null | undefined): string {
   if (!value) return 'Not set'
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value)
   const date = new Date(dateOnly ? value + 'T00:00:00Z' : value)
   if (Number.isNaN(date.getTime())) return 'Not set'
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: dateOnly ? 'UTC' : ZONE,
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(date)
+  return (dateOnly ? CALENDAR_DAY : LOCAL_DAY).format(date)
 }
 
 /** An instant in Nairobi time, for deadlines where the hour matters. */
 export function formatTime(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return 'Not set'
-  const time = new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(date)
-  return `${formatDate(value)}, ${time}`
+  return `${formatDate(value)}, ${LOCAL_TIME.format(date)}`
 }
 
 export function money(amount: number | null | undefined, currency = 'KES'): string {
   if (amount == null) return 'Not set'
-  const digits = Number.isInteger(amount) ? 0 : 2
-  const value = new Intl.NumberFormat('en-GB', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(amount)
-  return `${currency}\u00a0${value}`
+  const value = (Number.isInteger(amount) ? WHOLE : CENTS).format(Math.abs(amount))
+  return `${amount < 0 ? '\u2212' : ''}${currency}\u00a0${value}`
+}
+
+/** Codes that do not read as English once the underscores are gone. */
+const KNOWN_WORDS: Record<string, string> = {
+  'op consult': 'Outpatient consultation',
+  'pre existing': 'Pre-existing conditions',
+  'illness surgery': 'Surgery for an illness',
 }
 
 export function humanise(code: string | null | undefined): string {
   if (!code) return ''
   const words = code.replace(/[_-]+/g, ' ').trim().toLowerCase()
-  if (words === 'op consult') return 'Outpatient consultation'
+  if (Object.hasOwn(KNOWN_WORDS, words)) return KNOWN_WORDS[words]!
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
@@ -574,7 +589,8 @@ export function limitText(limit: Limit | null | undefined, currency: string): st
     parts.push([money(limit.amount, currency), period, scope].filter(Boolean).join(' '))
   }
   if (limit.maxPerVisit != null) parts.push(`up to ${money(limit.maxPerVisit, currency)} a visit`)
-  if (limit.maxCount != null) parts.push(`maximum ${limit.maxCount}`)
+  // Only yearly limits have a count, and it counts approved claims.
+  if (limit.maxCount != null) parts.push(`${count(limit.maxCount, 'claim')} a year`)
   return parts.join(', ')
 }
 

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowRight, User, Users } from 'lucide-react'
+import { User, Users } from 'lucide-react'
 import {
   copayText,
   count,
@@ -63,7 +63,7 @@ export function ComparePicker({ catalogue, chosen = [] }: { catalogue: Catalogue
       </div>
       {ids.length > 1 && (
         <a className="dash-button" href={compareLink(ids)}>
-          Compare {count(ids.length, 'plan')} <ArrowRight size={18} aria-hidden="true" />
+          Compare {count(ids.length, 'plan')}
         </a>
       )}
     </fieldset>
@@ -162,7 +162,7 @@ export function CompareTable({ plans }: { plans: PlanDetail[] }) {
         <Row title="Your price" plans={plans}>
           {(plan) => (
             <a className="dash-link" href={link('plans', plan.id, 'quote')} aria-label={`Get a quote for ${plan.name}`}>
-              Get a quote <ArrowRight size={16} aria-hidden="true" />
+              Get a quote
             </a>
           )}
         </Row>

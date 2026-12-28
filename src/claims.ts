@@ -17,6 +17,7 @@ import {
   type StatusChange,
   type WaitingRule,
 } from './dashboard-data'
+import { claimWindow, lastDay, type Cover } from './claim-window'
 import { asError, type Errors } from './journey'
 
 /* ---------- Memory ---------- */
@@ -47,7 +48,6 @@ export type Entry = {
 }
 /** Typed answers, kept in memory only. Signing out or reloading discards them. */
 export type ClaimMemory = Map<string, Entry>
-export const newClaimMemory = (): ClaimMemory => new Map()
 
 export const emptyForm = (policyId = ''): ClaimForm => ({
   policyId,
@@ -77,30 +77,10 @@ export const formFromClaim = (claim: Claim): ClaimForm => ({
 
 /* ---------- What a policy lets a member claim ---------- */
 
-type Cover = Pick<ClaimPolicy, 'status' | 'coverStart' | 'coverEnd' | 'cancelEffectiveDate'> & {
-  filingDeadlineDays?: number | null
-}
 export const coverOf = (policy: ClaimPolicy): Cover => ({
   ...policy,
   filingDeadlineDays: policy.termsSnapshot?.filingDeadlineDays,
 })
-
-/** The last covered day. A cancelled policy still covers what happened before the cancellation took effect. */
-function lastDay(cover: Cover): string | null {
-  if (cover.status === 'ACTIVE' || cover.status === 'EXPIRED') return cover.coverEnd
-  if (cover.status === 'CANCELLED' && cover.cancelEffectiveDate) return shiftDay(cover.cancelEffectiveDate, -1)
-  return null
-}
-
-/** The incident dates that can still be claimed today, or null when there are none. */
-export function claimWindow(cover: Cover, day: string): { min: string; max: string } | null {
-  const last = lastDay(cover)
-  if (!cover.coverStart || !last) return null
-  const oldest = cover.filingDeadlineDays == null ? cover.coverStart : shiftDay(day, -cover.filingDeadlineDays)
-  const min = oldest > cover.coverStart ? oldest : cover.coverStart
-  const max = last < day ? last : day
-  return min <= max ? { min, max } : null
-}
 
 export function whyNoClaim(cover: Cover, day: string): string {
   const last = lastDay(cover)
@@ -536,6 +516,7 @@ export function checkText(claim: Claim, ruleCode: string): string {
 /** Writes the dates and codes inside a check's detail the way the rest of the page does. */
 const plain = (text: string) =>
   text
+    .replace(/^Waiting period ([A-Z0-9_]+) runs/, 'The waiting period for $1 runs')
     .replace(/\d{4}-\d{2}-\d{2}/g, (date) => formatDate(date))
     .replace(/\b[A-Z][A-Z0-9_]{2,}\b/g, (code) => humanise(code).toLowerCase())
 

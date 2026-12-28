@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  arrivedData,
   copayText,
   coverLine,
   coverProgress,
@@ -8,6 +9,7 @@ import {
   headline,
   limitText,
   money,
+  OVERVIEW_LOOKUPS,
   parseRoute,
   PAYMENT_LOOKUPS,
   paymentLabel,
@@ -113,6 +115,46 @@ describe('client', () => {
     expect(fetcher).toHaveBeenCalledTimes(PAYMENT_LOOKUPS + 3)
   })
 
+  it('looks up only a few payments for the overview, and never leaves out one that is owed', async () => {
+    const paid = Array.from({ length: OVERVIEW_LOOKUPS + 3 }, (_, i) => policy({ id: `p${i}` }))
+    const many = [...paid, policy({ id: 'owed', status: 'PENDING_PAYMENT' })]
+    const fetcher = server({
+      [POLICIES]: page(many),
+      [CLAIMS]: page([]),
+      ...Object.fromEntries(many.map((item) => [`/api/v1/payments?referenceId=${item.id}`, []])),
+    })
+    await createApi(fetcher).payments(OVERVIEW_LOOKUPS)
+    expect(fetcher).toHaveBeenCalledTimes(OVERVIEW_LOOKUPS + 2)
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/payments?referenceId=owed')
+  })
+
+  it('reads cover and claims again after a change, and keeps the plans', async () => {
+    const fetcher = server({
+      [POLICIES]: page([policy()]),
+      [CLAIMS]: page([]),
+      '/api/v1/payments?referenceId=p1': [],
+      '/api/v1/plans/plan1': { id: 'plan1', modules: [] },
+    })
+    const api = createApi(fetcher)
+    const load = () => Promise.all([api.policies(), api.claims(), api.payments(), api.plan('plan1')])
+    await load()
+    fetcher.mockClear()
+    await load()
+    expect(fetcher).not.toHaveBeenCalled()
+    api.forgetCover()
+    api.forgetClaims()
+    await load()
+    expect(fetcher.mock.calls.map(([path]) => path).sort()).toEqual([CLAIMS, '/api/v1/payments?referenceId=p1', POLICIES])
+  })
+
+  it('hands over a read that has arrived without waiting', async () => {
+    const api = createApi(server({ [POLICIES]: page([policy()]) }))
+    const first = api.policies()
+    expect(arrivedData(first)).toBeUndefined()
+    await first
+    expect(arrivedData(api.policies())?.data).toHaveLength(1)
+  })
+
   it('treats a missing profile as empty, but not a failure', async () => {
     await expect(createApi(server({})).profile()).resolves.toBeNull()
     await expect(createApi(server({ '/api/v1/me/profile': 500 })).profile()).rejects.toThrow()
@@ -190,8 +232,10 @@ describe('words', () => {
     expect(money(12345)).toBe('KES\u00a012,345')
     expect(money(12345.5)).toBe('KES\u00a012,345.50')
     expect(money(0)).toBe('KES\u00a00')
+    expect(money(-420)).toBe('−KES\u00a0420')
     const limit = { amount: 50000, period: 'PER_YEAR', scope: 'PER_MEMBER', maxPerVisit: 3000, maxCount: null }
     expect(limitText(limit, 'KES')).toBe('KES\u00a050,000 a year for each member, up to KES\u00a03,000 a visit')
+    expect(limitText({ ...limit, maxPerVisit: null, maxCount: 1 }, 'KES')).toBe('KES\u00a050,000 a year for each member, 1 claim a year')
     expect(limitText(null, 'KES')).toBe('')
     expect(copayText({ type: 'PERCENT', value: 0.1 }, 'KES')).toBe('You pay 10%')
   })

@@ -4,7 +4,7 @@ Miale is a working name for the health cover marketplace. The [mark](public/sun.
 
 ## Insurer themes
 
-Each insurer code maps to a theme in [insurer-theme.ts](src/insurer-theme.ts), and [dashboard.css](src/dashboard.css) holds its photo and accents. Every plan from an insurer shares its theme. The policy card on the overview and policy pages shows the photo. Plan pages show only a small round picture beside the insurer name. Navigation, type and main actions stay Miale's own.
+Each insurer code maps to a theme in [insurer-theme.ts](src/insurer-theme.ts), and [dashboard.css](src/dashboard.css) holds its photo and accents. Every plan from an insurer shares its theme. The policy card on the overview and policy pages shows the photo. Plan pages show only a small square picture beside the insurer name. Navigation, type and main actions stay Miale's own.
 
 | Theme | Insurer code | Photo | Accents |
 | --- | --- | --- | --- |
@@ -14,10 +14,12 @@ Each insurer code maps to a theme in [insurer-theme.ts](src/insurer-theme.ts), a
 
 ## Photo credits
 
+The photos are in [src/assets](src/assets). Each large photo has a smaller copy for phones.
+
 | Files | Photo | License |
 | --- | --- | --- |
-| maasai-mara.webp, acacia-mark.webp | [Catherine Merlin on Unsplash](https://unsplash.com/photos/acacia-tree-silhouetted-against-an-african-sunset-Q4QXdCCbVzI) | [Unsplash License](https://unsplash.com/license) |
-| baobab-tarangire.webp, baobab-mark.webp | [Baobab at sunset - Tanzania](https://commons.wikimedia.org/wiki/File:Baobab_at_sunset_-_Tanzania.jpg) by Gopal Vijayaraghavan, 2009, [originally on Flickr](https://www.flickr.com/photos/t3rmin4t0r/3926015865/) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| maasai-mara.webp, maasai-mara-small.webp, acacia-mark.webp | [Catherine Merlin on Unsplash](https://unsplash.com/photos/acacia-tree-silhouetted-against-an-african-sunset-Q4QXdCCbVzI) | [Unsplash License](https://unsplash.com/license) |
+| baobab-tarangire.webp, baobab-tarangire-small.webp, baobab-mark.webp | [Baobab at sunset - Tanzania](https://commons.wikimedia.org/wiki/File:Baobab_at_sunset_-_Tanzania.jpg) by Gopal Vijayaraghavan, 2009, [originally on Flickr](https://www.flickr.com/photos/t3rmin4t0r/3926015865/) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
 
 The baobab files are cropped, resized and converted to WebP. The page adds a colour overlay. The subject is *Adansonia digitata*, as categorised on Wikimedia Commons. The license requires attribution, so keep the credit line on every page that shows this photo, including the small picture on plan pages.
 
@@ -25,14 +27,25 @@ The baobab files are cropped, resized and converted to WebP. The page adds a col
 
 | Colour | Value | Role |
 | --- | --- | --- |
-| Pine | #123F35 | Headings and primary actions |
+| Pine | #123F35 | Top bar, headings, section rules and primary actions |
 | Leaf | #19634F | Text links and interaction states |
-| Ivory | #FBFAF5 | Page background |
+| White | #FFFFFF | Page background |
 | Honey | #EFAA4B | Focus ring and warm accents |
 | Sunrise | #E59132 | Rays of the mark |
 | Ink | #192E29 | Input text and labels |
 | Clay | #963E22 | Error text on pale peach |
 
-Use Fraunces for the wordmark and headings, DM Sans for labels, actions and body copy. Both are served locally. Keep text left aligned in forms and centre the landscape caption. Use plain language, visible labels and one prominent action per screen. Pair errors with an icon and instructions.
+Use Atkinson Hyperlegible Next for everything. It is served locally under the SIL Open Font License. Its zero has a slash, which keeps 0 and O apart in policy numbers. The wordmark is drawn in [brand.tsx](src/brand.tsx) and needs no font. Keep text left aligned. Use plain language, visible labels and one prominent action per screen. Pair errors with an icon and instructions.
+
+## Layout
+
+- Separate sections with a heading over a 2px pine rule, not with boxes or shadows. Corners are 4px.
+- Put a value beside its label. Right-align only amounts that add up.
+- Show a status as a small square and words in the status colour, not as a tinted pill.
+- Do not put arrows on buttons or links. Arrows are for going back and for turning pages.
+- Group a long page into tabs, as the policy page does. Keep the main action and the policy summary above the tabs.
+- Do not leave one side of a wide page empty. Put related facts beside the main content, such as waiting periods beside limits, and let them stay in view beside a long form. Do not add filler.
+- In a list of benefits, say once what every line shares, and show on each line only what differs.
+- Write headings that say what the page is. Leave out slogans.
 
 Desktop screens give the form and landscape equal emphasis. On phones, the photo becomes a shallow crop below the form so that the fields stay easy to reach. Respect reduced-motion preferences. Use the shared variables in [style.css](src/style.css) when adding new screens.

@@ -5,8 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { logout } from './auth'
 import { App } from './main'
 
-vi.mock('@fontsource-variable/dm-sans', () => ({}))
-vi.mock('@fontsource-variable/fraunces', () => ({}))
+vi.mock('@fontsource-variable/atkinson-hyperlegible-next/wght.css', () => ({}))
 
 const TOKEN = 'Ab_-'.repeat(10) + 'xyz'
 const PASSWORD = 'a-long-enough-password'
@@ -97,7 +96,7 @@ describe('password recovery from sign-in', () => {
     expect(document.activeElement).toBe(await heading('Reset password'))
     expect(document.title).toBe('Reset password | Miale')
     await userEvent.click(screen.getByRole('button', { name: 'Back to sign in' }))
-    expect(document.activeElement).toBe(await heading('Welcome back'))
+    expect(document.activeElement).toBe(await heading('Sign in'))
     expect(document.title).toBe('Sign in | Miale')
   })
 
@@ -162,7 +161,7 @@ describe('a reset link in a tab that is signed in', () => {
     await heading('Choose a new password')
     await setPassword()
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-    await heading('Welcome back')
+    await heading('Sign in')
     expect(screen.queryByRole('alert')).toBeNull()
     expect(callsTo('/api/v1/auth/logout')).toHaveLength(1)
   })

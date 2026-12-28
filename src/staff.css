@@ -18,9 +18,8 @@
   white-space: nowrap;
 }
 .staff-who span {
-  margin-top: 2px;
-  font-size: 13px;
-  color: var(--muted);
+  font-size: 15px;
+  color: #dbe6e0;
 }
 .staff-tools {
   display: flex;
@@ -41,7 +40,7 @@
   margin-top: 8px;
   padding: 0 14px;
   border: 1px solid #81928a;
-  border-radius: 10px;
+  border-radius: 4px;
   background: #fff;
   color: var(--ink);
   font: inherit;
@@ -92,7 +91,7 @@
   justify-content: flex-end;
   gap: 5px;
   margin-top: 6px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--clay);
 }
@@ -107,7 +106,7 @@
   display: flex;
   gap: 12px;
   padding: 16px 20px;
-  border-radius: 14px;
+  border-radius: 4px;
   font-weight: 550;
   line-height: 1.5;
 }
@@ -146,8 +145,8 @@
 .staff-dialog blockquote {
   margin: 14px 0 0;
   padding: 14px 18px;
-  border-radius: 10px;
-  background: #f1f1e6;
+  border-radius: 4px;
+  background: var(--wash);
   color: var(--ink);
 }
 .staff-dialog .dash-actions {
@@ -170,7 +169,7 @@
 .staff-plans li > div > span {
   display: block;
   margin-top: 5px;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -182,7 +181,7 @@
   overflow-wrap: anywhere;
 }
 .staff-problems code {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--clay);
 }
 .staff-problems small {
@@ -214,7 +213,7 @@
   }
   .staff-who {
     max-width: 46vw;
-    font-size: 14px;
+    font-size: 15px;
   }
   .staff-tools .dash-field {
     flex-basis: 100%;

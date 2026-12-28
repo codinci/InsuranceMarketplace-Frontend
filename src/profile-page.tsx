@@ -66,51 +66,55 @@ export function ProfileForm(props: {
   }
 
   return (
-    <form className="dash-form" ref={form} onSubmit={submit} noValidate aria-label="Insurance profile">
+    <form className="dash-form dash-form-wide" ref={form} onSubmit={submit} noValidate aria-label="Insurance profile">
       <div className="dash-pair">
         <Field label="First name" value={draft.firstName} onValue={set('firstName')} error={errors.firstName} maxLength={100} autoComplete="given-name" />
         <Field label="Last name" value={draft.lastName} onValue={set('lastName')} error={errors.lastName} maxLength={100} autoComplete="family-name" />
       </div>
-      <Field
-        label="Date of birth"
-        type="date"
-        max={day}
-        value={draft.dateOfBirth}
-        onValue={set('dateOfBirth')}
-        error={errors.dateOfBirth}
-        autoComplete="bday"
-      />
-      <SexChoice
-        value={draft.sex}
-        onValue={(value: Sex) => set('sex')(value)}
-        hint="Insurers use this to price some benefits."
-        error={errors.sex}
-      />
-      <Field
-        label="National ID or passport number"
-        value={draft.nationalId}
-        onValue={set('nationalId')}
-        error={errors.nationalId}
-        hint={
-          profile?.nationalIdMasked
-            ? `The number on file ends in ${profile.nationalIdMasked.replace(/\*/g, '')}. We only store it encrypted, so enter it in full again to save any change.`
-            : '5 to 20 letters and digits. It is stored encrypted.'
-        }
-        autoComplete="off"
-        autoCapitalize="characters"
-        spellCheck={false}
-        maxLength={30}
-      />
-      <Field
-        label="Phone number"
-        type="tel"
-        value={draft.phone}
-        onValue={set('phone')}
-        error={errors.phone}
-        hint="For example +254700000000."
-        autoComplete="tel"
-        maxLength={25}
-      />
+      <div className="dash-pair">
+        <Field
+          label="Date of birth"
+          type="date"
+          max={day}
+          value={draft.dateOfBirth}
+          onValue={set('dateOfBirth')}
+          error={errors.dateOfBirth}
+          autoComplete="bday"
+        />
+        <SexChoice
+          value={draft.sex}
+          onValue={(value: Sex) => set('sex')(value)}
+          hint="Insurers use this to price some benefits."
+          error={errors.sex}
+        />
+      </div>
+      <div className="dash-pair">
+        <Field
+          label="National ID or passport number"
+          value={draft.nationalId}
+          onValue={set('nationalId')}
+          error={errors.nationalId}
+          hint={
+            profile?.nationalIdMasked
+              ? `The number on file ends in ${profile.nationalIdMasked.replace(/\*/g, '')}. We only store it encrypted, so enter it in full again to save any change.`
+              : '5 to 20 letters and digits. It is stored encrypted.'
+          }
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          maxLength={30}
+        />
+        <Field
+          label="Phone number"
+          type="tel"
+          value={draft.phone}
+          onValue={set('phone')}
+          error={errors.phone}
+          hint="For example +254700000000."
+          autoComplete="tel"
+          maxLength={25}
+        />
+      </div>
       {refused && <FormAlert>{refused.message}</FormAlert>}
       <div className="dash-actions">
         <button className="dash-button" disabled={busy}>

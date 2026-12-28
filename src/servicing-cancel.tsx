@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, RotateCw } from 'lucide-react'
+import { RotateCw } from 'lucide-react'
 import {
   count,
   DashboardError,
   formatDate,
   link,
   money,
-  phaseOf,
   planName,
   shiftDay,
   today,
@@ -20,7 +19,6 @@ import { Async, dataOf, Facts, Members, PageHead, PolicyCard, SectionHead, type 
 import { Check, FormAlert, useErrorFocus } from './forms'
 import { asError } from './journey'
 import {
-  cancelLink,
   cancelMessage,
   cancelUncertain,
   refundOutlook,
@@ -31,20 +29,6 @@ import {
 import './servicing.css'
 
 type Snapshot = { policy: PolicyDetail; payment?: Payment; day: string }
-
-/** The way in from a policy's page. Shows nothing once there is nothing left to cancel. */
-export function CancelEntry({ policy, day }: { policy: PolicyDetail; day: string }) {
-  if (!['active', 'upcoming', 'pending'].includes(phaseOf(policy, day))) return null
-  return (
-    <section>
-      <SectionHead title="Cancel this policy" />
-      <p>See when cover would end and whether a refund could follow. Nothing changes until you confirm.</p>
-      <a className="dash-link" href={cancelLink(policy.id)}>
-        Review cancellation <ArrowRight size={16} aria-hidden="true" />
-      </a>
-    </section>
-  )
-}
 
 export function CancelPage(props: {
   policyId: string
@@ -201,7 +185,7 @@ export function CancelPage(props: {
           const currency = policy.premium?.currency ?? policy.termsSnapshot?.currency ?? 'KES'
           const canConfirm = review.state === 'active' || review.state === 'unpaid'
           return (
-            <div className="dash-feature">
+            <>
               <PolicyCard
                 policy={{ ...policy, annualPremium: policy.premium?.annualPremium ?? null, currency }}
                 detail={{ state: 'ready', data: policy }}
@@ -209,7 +193,7 @@ export function CancelPage(props: {
                 day={day}
                 onPage
               />
-              <div className="dash-beside">
+              <div className="dash-columns srv-cancel">
                 {review.state === 'cancelled' ? (
                   <Cancelled policy={policy} currency={currency} day={day} heading={outcome} />
                 ) : (
@@ -255,7 +239,7 @@ export function CancelPage(props: {
                   </form>
                 )}
               </div>
-            </div>
+            </>
           )
         }}
       </Async>
@@ -340,21 +324,23 @@ function Consequences(props: {
                 : `Your notice ends before cover would start on ${formatDate(policy.startDate)}.`}
             </p>
           </section>
-          <section>
-            <SectionHead title="Refund terms" />
-            <p>{refund.text}</p>
-            {refund.checks.length > 0 && (
-              <ul className="dash-bullets">
-                {refund.checks.map((text) => (
-                  <li key={text}>{text}</li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <section>
-            <SectionHead title="Who loses cover" />
-            <Members members={policy.members} />
-          </section>
+          <div className="dash-beside">
+            <section>
+              <SectionHead title="Refund terms" />
+              <p>{refund.text}</p>
+              {refund.checks.length > 0 && (
+                <ul className="dash-bullets">
+                  {refund.checks.map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section>
+              <SectionHead title="Who loses cover" />
+              <Members members={policy.members} />
+            </section>
+          </div>
         </>
       )
     }
@@ -413,7 +399,7 @@ function Cancelled(props: {
       )}
       <div className="dash-actions srv-next">
         <a className="dash-button" href={link('policies', policy.id)}>
-          View policy <ArrowRight size={18} aria-hidden="true" />
+          View policy
         </a>
         {(refund ?? 0) > 0 && (
           <a className="dash-link" href={link('payments')}>

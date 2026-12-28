@@ -16,6 +16,10 @@ export type User = {
   insurerId: string | null
 }
 
+/** Insurer staff and platform administrators. */
+export const isStaff = (user: User) =>
+  user.roles.includes('ADJUSTER') || user.roles.includes('ADMIN')
+
 export type RegisterInput = {
   firstName: string
   lastName: string
