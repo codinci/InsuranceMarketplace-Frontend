@@ -98,6 +98,8 @@ beforeEach(async () => {
   fetchMock.mockClear()
   vi.stubGlobal('fetch', fetchMock)
   stored.clear()
+  // Node's native Web Locks do not run on the fake clock. The multi-tab test supplies a queue.
+  vi.stubGlobal('navigator', {})
   vi.stubGlobal('localStorage', storage)
   await load()
 })

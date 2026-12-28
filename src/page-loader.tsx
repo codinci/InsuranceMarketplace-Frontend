@@ -38,7 +38,7 @@ export class PageBoundary extends Component<{ place: string; children: ReactNode
     return (
       <div className="page-failed" role="alert">
         <h1 tabIndex={-1}>This page did not load</h1>
-        <p>Check your connection. Reloading signs you out, so you will need to sign in again.</p>
+        <p>Check your connection. Reloading may discard unsaved changes.</p>
         <button type="button" className="primary" onClick={() => window.location.reload()}>
           Reload Miale
         </button>

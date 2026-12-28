@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { Storage } from 'happy-dom'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRoot } from 'react-dom/client'
@@ -88,10 +89,12 @@ async function setPassword() {
 }
 
 beforeEach(() => {
+  // Node 26 can expose unconfigured storage in place of the browser's.
+  vi.stubGlobal('localStorage', new Storage())
+  vi.stubGlobal('sessionStorage', new Storage())
   account = { user: CUSTOMER, password: PASSWORD, used: false }
   calls = []
   cookie = false
-  localStorage.clear()
   accessToken = 'access'
   window.history.replaceState(null, '', '/')
   vi.stubGlobal('fetch', vi.fn(gateway))
