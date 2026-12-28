@@ -17,7 +17,7 @@ import {
   phaseOf,
   planName,
   policyLabel,
-  premiumOf,
+  premiumState,
   sortPolicies,
   type Catalogue,
   type Claim,
@@ -192,16 +192,20 @@ export function Overview(props: OverviewProps) {
   return (
     <>
       <PageHead title={intro.title} text={intro.text} />
-      {unpaid.map((policy) => (
-        <a key={policy.id} className="dash-notice dash-due" href={link('policies', policy.id, 'pay')}>
-          <Wallet size={20} aria-hidden="true" />
-          <span>
-            {premiumOf(dataOf(payments), policy.id)?.status === 'SUCCEEDED'
-              ? `Payment received. We are confirming ${planName(policy, dataOf(catalogue))}, ${policy.policyNumber}`
-              : `Pay ${money(policy.annualPremium, policy.currency)} for ${planName(policy, dataOf(catalogue))}, ${policy.policyNumber}`}
-          </span>
-        </a>
-      ))}
+      {unpaid.map((policy) => {
+        const name = `${planName(policy, dataOf(catalogue))}, ${policy.policyNumber}`
+        const text = {
+          received: `Payment received. We are confirming ${name}`,
+          owed: `Pay ${money(policy.annualPremium, policy.currency)} for ${name}`,
+          unknown: `Check payment status for ${name}`,
+        }
+        return (
+          <a key={policy.id} className="dash-notice dash-due" href={link('policies', policy.id, 'pay')}>
+            <Wallet size={20} aria-hidden="true" />
+            <span>{text[premiumState(dataOf(payments), policy.id)]}</span>
+          </a>
+        )
+      })}
       {waiting.map((claim) => (
         <a key={claim.id} className="dash-notice" href={link('claims', claim.id)}>
           <CircleAlert size={20} aria-hidden="true" />
@@ -476,27 +480,35 @@ export function PolicyPage(props: {
               ),
             },
           ]
+          const premium = {
+            received: {
+              title: 'Payment received',
+              text: 'We are confirming your policy. There is no need to pay again.',
+              button: 'Check the status',
+            },
+            owed: {
+              title: 'Premium due',
+              text: 'Pay to confirm this policy. Unpaid policies are cancelled when the payment window closes.',
+              button: 'Pay premium',
+            },
+            unknown: {
+              title: 'Waiting to be confirmed',
+              text: 'See whether the premium for this policy has arrived.',
+              button: 'Check payment status',
+            },
+          }[premiumState(dataOf(payments), policy.id)]
           return (
             <>
               <PolicyCard policy={summary} detail={detail} catalogue={catalogue} day={day} onPage titled />
-              {phaseOf(policy, day) === 'pending' &&
-                (premiumOf(dataOf(payments), policy.id)?.status === 'SUCCEEDED' ? (
-                  <section>
-                    <SectionHead title="Payment received" />
-                    <p>We are confirming your policy. There is no need to pay again.</p>
-                    <a className="dash-button" href={link('policies', policy.id, 'pay')}>
-                      Check the status
-                    </a>
-                  </section>
-                ) : (
-                  <section>
-                    <SectionHead title="Premium due" />
-                    <p>Pay to confirm this policy. Unpaid policies are cancelled when the payment window closes.</p>
-                    <a className="dash-button" href={link('policies', policy.id, 'pay')}>
-                      Pay premium
-                    </a>
-                  </section>
-                ))}
+              {phaseOf(policy, day) === 'pending' && (
+                <section>
+                  <SectionHead title={premium.title} />
+                  <p>{premium.text}</p>
+                  <a className="dash-button" href={link('policies', policy.id, 'pay')}>
+                    {premium.button}
+                  </a>
+                </section>
+              )}
               <Tabs key={policy.id} label="Policy details" tabs={tabs} />
               <CancelEntry policy={policy} day={day} />
             </>

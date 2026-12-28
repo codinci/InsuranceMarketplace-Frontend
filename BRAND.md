@@ -28,9 +28,9 @@ The baobab files are cropped, resized and converted to WebP. The page adds a col
 | Colour | Value | Role |
 | --- | --- | --- |
 | Pine | #123F35 | Top bar, headings, section rules and primary actions |
-| Leaf | #19634F | Text links and interaction states |
+| Leaf | #19634F | Text links, interaction states and the focus ring on white |
 | White | #FFFFFF | Page background |
-| Honey | #EFAA4B | Focus ring and warm accents |
+| Honey | #EFAA4B | Warm accents, and the focus ring on the pine header |
 | Sunrise | #E59132 | Rays of the mark |
 | Ink | #192E29 | Input text and labels |
 | Clay | #963E22 | Error text on pale peach |

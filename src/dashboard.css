@@ -5,7 +5,7 @@
   color: var(--ink);
 }
 .dash *:focus-visible {
-  outline: 3px solid var(--honey);
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 .dash h1:focus-visible {
@@ -69,6 +69,7 @@
 
 /* Top bar */
 .dash .dash-top {
+  --focus: var(--honey);
   display: flex;
   justify-content: space-between;
   gap: 24px;
@@ -311,6 +312,7 @@
   background: #fff;
 }
 .dash-photo {
+  --focus: #fff;
   background: var(--cover);
   color: white;
   padding: 24px 28px;
@@ -1212,8 +1214,15 @@
   .dash-feature > .dash-terms {
     position: static;
   }
+  /* Under the main part there is room for these side by side. */
+  .dash-feature > .dash-beside:last-child {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    column-gap: 48px;
+    align-items: start;
+  }
   /* The main sections move to a bar within reach of a thumb. */
   .dash-top nav {
+    --focus: var(--leaf);
     position: fixed;
     z-index: 2;
     inset: auto 0 0;
@@ -1222,6 +1231,10 @@
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
     background: var(--paper);
     border-top: 1px solid var(--line);
+  }
+  /* Clear of that bar. */
+  .dash-chosen {
+    bottom: calc(72px + env(safe-area-inset-bottom));
   }
   .dash-top nav a {
     flex: 1 1 0;
@@ -1314,9 +1327,6 @@
   .dash-plan-do {
     flex-direction: row-reverse;
     justify-content: space-between;
-  }
-  .dash-chosen {
-    bottom: calc(66px + env(safe-area-inset-bottom));
   }
   .dash-benefit {
     grid-template-columns: minmax(0, 1fr);

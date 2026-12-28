@@ -101,3 +101,27 @@ it('keeps the plans a customer picks while they browse, and leads to the compari
   expect((screen.getByRole('checkbox', { name: 'Compare Plan d' }) as HTMLInputElement).disabled).toBe(true)
   expect(screen.getByRole('link', { name: /^Compare 3/ }).getAttribute('href')).toBe('#/plans/compare/a,b,c')
 })
+
+it('returns to the chosen part of a policy when the customer goes back', async () => {
+  const policy = {
+    id: 'p1', policyNumber: 'POL-1', status: 'ACTIVE', insurerCode: 'ACACIA', planCode: 'STANDARD', coverType: 'INDIVIDUAL',
+    startDate: shiftDay(today(), -10), endDate: shiftDay(today(), 354), annualPremium: 12000, currency: 'KES',
+    premium: { modules: [], adjustments: [], levies: [], annualPremium: 12000, currency: 'KES' }, members: [], termsSnapshot: null,
+  }
+  net.fetch = async (path) => {
+    const reply = (body: unknown) => new Response(JSON.stringify(body))
+    if (path.startsWith('/api/v1/policies/p1')) return reply(policy)
+    if (path.startsWith('/api/v1/payments')) return reply([])
+    return reply({ content: path.startsWith('/api/v1/policies') ? [policy] : [], totalPages: 1 })
+  }
+  const ui = userEvent.setup()
+  window.history.replaceState(null, '', '#/policies/p1')
+  render(<Dashboard user={user} onLogout={() => {}} />)
+  await ui.click(await screen.findByRole('tab', { name: 'Claims and payments' }))
+  await ui.click(screen.getByRole('link', { name: 'Payments' }))
+  await screen.findByRole('heading', { level: 1, name: 'Payments' })
+  expect(screen.queryByRole('tab')).toBeNull()
+  window.history.back()
+  expect(await screen.findByRole('tab', { name: 'Claims and payments', selected: true })).toBeTruthy()
+  expect(screen.getByRole('tabpanel').textContent).toContain('No claims on this policy.')
+})

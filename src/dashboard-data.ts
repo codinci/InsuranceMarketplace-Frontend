@@ -147,7 +147,12 @@ export type Payment = {
   currency: string
   createdAt: string
 }
-export type Payments = { items: Payment[]; partial: boolean }
+export type Payments = {
+  items: Payment[]
+  partial: boolean
+  /** Policies and claims left out of a partial list, so having no payment here says nothing about them. */
+  unchecked?: string[]
+}
 export type Insurer = { id: string; code: string; name: string }
 export type Plan = {
   id: string
@@ -509,7 +514,7 @@ export function createApi(fetcher: Fetcher) {
           items.push(...batch.flat())
         }
         items.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        return { items, partial: references.length > wanted.length }
+        return { items, partial: references.length > wanted.length, unchecked: references.slice(limit) }
       }),
   }
 }
@@ -621,9 +626,15 @@ export const claimLabel = (status: string): Label =>
 const CLOSED_CLAIMS = ['PAID', 'REJECTED', 'WITHDRAWN']
 export const isOpenClaim = (claim: Claim) => !CLOSED_CLAIMS.includes(claim.status)
 
-/** The premium owed on a policy, leaving out any refund filed under the same policy. */
-export const premiumOf = (payments: Payments | undefined, policyId: string) =>
-  payments?.items.find((payment) => payment.referenceType === 'POLICY' && payment.referenceId === policyId)
+/**
+ * Whether the premium of an unconfirmed policy has arrived, leaving out any refund filed under the same policy.
+ * Unknown until its payments were really looked up, so nobody is asked to pay twice.
+ */
+export function premiumState(payments: Payments | undefined, policyId: string): 'received' | 'owed' | 'unknown' {
+  if (!payments || payments.unchecked?.includes(policyId)) return 'unknown'
+  const premium = payments.items.find((payment) => payment.referenceType === 'POLICY' && payment.referenceId === policyId)
+  return premium?.status === 'SUCCEEDED' ? 'received' : 'owed'
+}
 
 export function paymentLabel(payment: Payment): Label {
   const incoming = payment.referenceType !== 'POLICY'

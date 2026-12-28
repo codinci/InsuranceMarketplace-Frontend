@@ -175,6 +175,28 @@ describe('overview', () => {
     expect(page).toContain('href="#/policies/p2"')
   })
 
+  it('asks for a premium only once it knows none has arrived', () => {
+    const pending = { ...policy, status: 'PENDING_PAYMENT' }
+    const show = (payments: OverviewProps['payments']) => overview({ policies: ready([pending]), payments })
+    expect(show(ready({ items: [], partial: false }))).toMatch(/Pay KES [\d,]+ for Acacia Premier/)
+    for (const unknown of [loading, failed, ready({ items: [], partial: true, unchecked: ['p1'] })]) {
+      const page = show(unknown)
+      expect(page).toContain('Check payment status for Acacia Premier')
+      expect(page).not.toContain('Pay KES')
+      const own = html(
+        <PolicyPage
+          detail={ready({ ...detail, status: 'PENDING_PAYMENT' })}
+          claims={ready([])}
+          payments={unknown}
+          catalogue={catalogue}
+          day={DAY}
+        />,
+      )
+      expect(own).toContain('Check payment status')
+      expect(own).not.toContain('Pay premium')
+    }
+  })
+
   it('keeps working sections when one fails', () => {
     const page = overview({ claims: failed })
     expect(page).toContain('We couldn’t load your claims')

@@ -10,6 +10,8 @@
   --wash: #f2f5f3;
   --paper: #fff;
   --honey: #efaa4b;
+  /* The focus ring. Dark on white pages; surfaces that are dark themselves set a light one. */
+  --focus: #19634f;
   font:
     17px/1.45 'Atkinson Hyperlegible Next Variable',
     system-ui,
@@ -42,7 +44,7 @@ button:hover {
   text-decoration: underline;
 }
 button:focus-visible {
-  outline: 3px solid var(--honey);
+  outline: 3px solid var(--focus);
   outline-offset: 4px;
 }
 main {
@@ -230,6 +232,7 @@ footer button {
   border-block: 1px solid #d4dbd7;
 }
 aside {
+  --focus: #fff;
   position: relative;
   background: var(--pine) url('./assets/maasai-mara.webp') 61% center / cover no-repeat;
 }
