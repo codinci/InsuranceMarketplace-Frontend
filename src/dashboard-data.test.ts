@@ -277,6 +277,8 @@ describe('words', () => {
       if (amount > 1e11) break
       expect(money(amount)).toBe('KES\u00a0' + (Number.isInteger(amount) ? whole : cents).format(amount))
     }
+    expect(money(1.005)).toBe('KES\u00a01.01')
+    expect(money(-2.675)).toBe('\u2212KES\u00a02.68')
     expect(money(-1234.5)).toBe('\u2212KES\u00a01,234.50')
     expect(money(0)).toBe('KES\u00a00')
   })
