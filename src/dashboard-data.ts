@@ -551,7 +551,14 @@ export function formatTime(value: string): string {
 
 export function money(amount: number | null | undefined, currency = 'KES'): string {
   if (amount == null) return 'Not set'
-  const [whole, cents] = Math.abs(amount).toFixed(Number.isInteger(amount) ? 0 : 2).split('.')
+  const absolute = Math.abs(amount)
+  const fixed = absolute.toFixed(Number.isInteger(amount) ? 0 : 2)
+  // Fractional cents use decimal rounding. Binary toFixed alone rounds 1.005 down.
+  if (Number(fixed) !== absolute) {
+    const rounded = absolute.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    return `${amount < 0 ? '\u2212' : ''}${currency}\u00a0${rounded}`
+  }
+  const [whole, cents] = fixed.split('.')
   const value = whole!.replace(/\B(?=(\d{3})+$)/g, ',') + (cents ? '.' + cents : '')
   return `${amount < 0 ? '\u2212' : ''}${currency}\u00a0${value}`
 }
