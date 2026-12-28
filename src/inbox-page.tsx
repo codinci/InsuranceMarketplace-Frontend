@@ -39,6 +39,7 @@ export function InboxPage({ fetcher }: { fetcher: Fetcher }) {
                         <time dateTime={item.sentAt}>{formatTime(item.sentAt)}</time>
                       </div>
                       <p>{readable(item.body)}</p>
+                      {item.emailedAt && <small>Email notice sent {formatTime(item.emailedAt)}</small>}
                       {next && (
                         <a className="dash-link" href={link(next.section)}>
                           {next.text}

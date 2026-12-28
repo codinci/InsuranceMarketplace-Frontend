@@ -57,6 +57,16 @@ describe('inbox', () => {
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['#/claims'])
   })
 
+  it('says a message was emailed only when the server says so', async () => {
+    const emailed = { ...item(1), emailedAt: '2026-12-01T08:00:05Z' }
+    const fetcher = async () => pageOf([emailed, { ...item(2), emailedAt: null }, item(3), { ...item(4), emailedAt: 5 }])
+    render(<InboxPage fetcher={fetcher} />)
+    await screen.findByText('Subject 4')
+    const rows = within(screen.getByRole('list')).getAllByRole('listitem')
+    expect(rows.map((row) => /email/i.test(row.textContent ?? ''))).toEqual([true, false, false, false])
+    expect(rows[0].textContent).toMatch(/Email notice sent 1 Dec 2026/)
+  })
+
   it('writes dates and amounts like the rest of the app, and leaves policy numbers alone', () => {
     expect(readable('We received KES 8049.95 for POL-BAOBAB-2026-000002, from 2027-01-01 to 2027-12-31.')).toBe(
       'We received KES\u00a08,049.95 for POL-BAOBAB-2026-000002, from 1 Jan 2027 to 31 Dec 2027.',
