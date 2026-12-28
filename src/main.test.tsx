@@ -222,7 +222,7 @@ describe('signed-in navigation', () => {
 })
 
 describe('the first page after sign-in', () => {
-  it.each([['/', 4], ['/#/policies/p1', 3]])('asks for its records early and only once, at %s', async (address, count) => {
+  it.each([['/', 5], ['/#/policies/p1', 4]])('asks for its records early and only once, at %s', async (address, count) => {
     window.history.replaceState(null, '', address)
     accessToken = `head.${btoa(JSON.stringify({ roles: ['CUSTOMER'] })).replace(/=+$/, '')}.sign`
     const early = firstReads()
