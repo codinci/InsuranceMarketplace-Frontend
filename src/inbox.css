@@ -1,0 +1,69 @@
+/* The inbox and its link in the top bar. Uses the .dash pieces in dashboard.css. */
+.dash .dash-inbox {
+  justify-content: center;
+  min-width: 44px;
+}
+/* The bell alone, before the top bar runs out of room. */
+@media (max-width: 1180px) {
+  .dash-inbox .dash-user-name {
+    display: none;
+  }
+  .dash .dash-inbox[aria-current] {
+    border-radius: 4px;
+    background: #2c5a4e;
+  }
+}
+.inbox {
+  outline: none;
+}
+.inbox li {
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+}
+.inbox li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.inbox li > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+}
+.dash .inbox h2 {
+  font-size: 17px;
+}
+.inbox time {
+  font-size: 15px;
+  color: var(--muted);
+}
+.dash .inbox li p {
+  margin: 6px 0 8px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.inbox .dash-link {
+  min-height: 44px;
+}
+.inbox-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.inbox-pages button:disabled {
+  cursor: default;
+  opacity: 0.45;
+  text-decoration: none;
+}
+
+/* Keep all three account controls reachable on small phones. */
+@media (max-width: 370px) {
+  .dash:not(.staff) .dash-top,
+  .dash:not(.staff) .dash-user {
+    gap: 6px;
+  }
+}

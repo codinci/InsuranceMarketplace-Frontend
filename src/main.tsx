@@ -1,20 +1,22 @@
 import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import {
   Eye,
   EyeOff,
   X,
   CircleAlert,
 } from 'lucide-react'
-import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
+import './fonts.css'
 import { ForgotPassword, ResetPassword, useResetToken } from './account-services-pages'
-import { isStaff, login, register, logout, subscribe, type User } from './auth'
+import { isStaff, login, readEarly, register, logout, subscribe, type User } from './auth'
 import { Brand } from './brand'
+import { firstReads } from './first-reads'
 import { page, PageBoundary } from './page-loader'
 import './style.css'
 
 // Neither workspace is part of the sign-in page's download.
 const Dashboard = page(() => import('./Dashboard').then((m) => m.default))
+readEarly(firstReads)
 const StaffDashboard = page(() => import('./staff-dashboard').then((m) => m.default))
 
 const Opening = () => (
@@ -38,6 +40,7 @@ export function App() {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const ending = useRef(false)
+  const arrived = useRef(false)
   useEffect(
     () =>
       subscribe((next) => {
@@ -67,7 +70,10 @@ export function App() {
               : join
                 ? 'Create account'
                 : 'Sign in') + ' | Miale'
-    heading.current?.focus({ preventScroll: true })
+    // Someone may already be typing in the form that came with the page.
+    const typing = !arrived.current && document.activeElement?.closest('form')
+    arrived.current = true
+    if (!typing) heading.current?.focus({ preventScroll: true })
   }, [user, join, recovering])
   function open(topic: string) {
     setInfo(topic)
@@ -206,7 +212,7 @@ export function App() {
                     : 'Compare medical cover from different insurers, buy a policy and follow your claims.'}
                 </p>
                 {/* Someone about to sign in as a customer will need the dashboard next. */}
-                <form onSubmit={submit} onFocus={() => void Dashboard.preload().catch(() => {})}>
+                <form method="post" onSubmit={submit} onFocus={() => void Dashboard.preload().catch(() => {})}>
                   {join && (
                     <div className="names">
                       {['first', 'last'].map((k, i) => (
@@ -357,5 +363,26 @@ export function App() {
     </main>
   )
 }
-const root = document.getElementById('root')
-if (root) createRoot(root).render(<App />)
+
+/** Takes over the sign-in form that the build put in the page, or draws the app where there is none. */
+export function start(root: HTMLElement) {
+  const page = document.documentElement
+  if (page.classList.contains('elsewhere')) root.replaceChildren()
+  if (root.firstElementChild) hydrateRoot(root, <App />)
+  else createRoot(root).render(<App />)
+  page.classList.remove('elsewhere')
+  const early = window.earlySubmit
+  if (!early) return
+  window.removeEventListener('submit', early)
+  if (early.form?.isConnected) early.form.requestSubmit()
+}
+
+declare global {
+  interface Window {
+    /** Set by index.html. Holds a form that was sent before the app was ready. */
+    earlySubmit?: ((event: SubmitEvent) => void) & { form?: HTMLFormElement }
+  }
+}
+
+const root = typeof document === 'undefined' ? null : document.getElementById('root')
+if (root) start(root)

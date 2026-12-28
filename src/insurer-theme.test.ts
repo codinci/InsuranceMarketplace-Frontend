@@ -16,7 +16,7 @@ describe('insurerTheme', () => {
   it('has every image that the styles use', () => {
     const css = readFileSync('src/dashboard.css', 'utf8')
     const files = [...css.matchAll(/url\('([^']+)'\)/g)].map((match) => match[1]!)
-    expect(files).toContain('./assets/baobab-tarangire.webp')
+    expect(files).toContain('./assets/baobab-tarangire.avif')
     for (const file of files) expect(existsSync(`src/${file}`), file).toBe(true)
   })
 })

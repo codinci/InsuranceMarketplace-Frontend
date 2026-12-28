@@ -73,7 +73,11 @@ describe('cancelling', () => {
   function setup(policy: PolicyDetail = POLICY, payment: Payment = PREMIUM) {
     const db = { policy }
     const api = { policyNow: vi.fn(async () => db.policy), paymentNow: vi.fn(async () => payment), forgetCover: vi.fn() }
-    const cancel = vi.fn(async () => (db.policy = CANCELLED))
+    // Both presses of a double press come before the answer, as they would over a network.
+    const cancel = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+      return (db.policy = CANCELLED)
+    })
     const onChanged = vi.fn()
     const view = render(<CancelPage policyId="p1" {...{ api, cancel, onChanged }} claims={ready([] as Claim[])} />)
     return { db, api, cancel, onChanged, view, ui: userEvent.setup() }
@@ -99,7 +103,7 @@ describe('cancelling', () => {
     await ui.dblClick(send())
     const heading = await screen.findByRole('heading', { name: 'This policy is cancelled' })
     expect(cancel).toHaveBeenCalledTimes(1)
-    expect(document.activeElement).toBe(heading)
+    await waitFor(() => expect(document.activeElement).toBe(heading))
     expect(screen.getByText(/10,684\.93/)).toBeTruthy()
     expect(api.forgetCover).toHaveBeenCalled()
     expect(onChanged).toHaveBeenCalledTimes(1)

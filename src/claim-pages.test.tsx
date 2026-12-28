@@ -172,6 +172,8 @@ function backend() {
     const body = init?.body
     const call = { method: init?.method ?? 'GET', path, body: body instanceof FormData ? body : body ? JSON.parse(String(body)) : undefined }
     db.calls.push(call)
+    // Both presses of a double press come before the answer, as they would over a network.
+    if (call.path.endsWith('/submit')) await new Promise((resolve) => setTimeout(resolve, 30))
     const instead = db.before?.(call)
     if (instead) return instead
     const response = answer(call)
@@ -206,7 +208,7 @@ afterEach(() => {
 async function fill() {
   await ui.click(await screen.findByRole('radio', { name: /Juma/ }))
   await ui.selectOptions(screen.getByLabelText('Benefit'), 'OUTPATIENT/CONSULTATION')
-  fireEvent.change(screen.getByLabelText('Date of care or incident'), { target: { value: YESTERDAY } })
+  fireEvent.input(screen.getByLabelText('Date of care or incident'), { target: { value: YESTERDAY } })
   await ui.click(screen.getByRole('radio', { name: 'Accident' }))
   await ui.click(screen.getByRole('radio', { name: 'No' }))
   await ui.type(screen.getByLabelText('Hospital, clinic or other provider'), 'Example Clinic')
@@ -243,7 +245,7 @@ it('takes a claim from a policy to submission, once', async () => {
   expect(db.writes('/submit')).toHaveLength(0)
   await send()
   const notice = await screen.findByText('Claim submitted')
-  expect(document.activeElement).toBe(notice.parentElement)
+  await waitFor(() => expect(document.activeElement).toBe(notice.parentElement))
   expect(db.writes('/submit')).toHaveLength(1)
   // The history is read again, and the draft can no longer be changed.
   const steps = await screen.findAllByRole('listitem')

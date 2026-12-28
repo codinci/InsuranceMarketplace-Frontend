@@ -1,30 +1,27 @@
 /** Loads pages on demand, and says so plainly when one cannot be loaded. */
-import { Component, lazy, type ComponentType, type ReactNode } from 'react'
+import { Component, lazy, useState, type ComponentType, type ReactNode } from 'react'
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** One more try covers a dropped connection. `preload` fetches the code before it is needed. */
-export function page<P>(load: () => Promise<ComponentType<P>>) {
+export function page<P extends object>(load: () => Promise<ComponentType<P>>) {
   let loading: Promise<{ default: ComponentType<P> }> | undefined
+  let loaded: ComponentType<P> | undefined
   const preload = () => {
     loading ??= load()
       .catch(() => pause(800).then(load))
-      .then((found) => ({ default: found }))
+      .then((found) => ({ default: (loaded = found) }))
     // A failed preload must not stick, or opening the page would fail without trying.
     loading.catch(() => (loading = undefined))
     return loading
   }
-  return Object.assign(lazy(preload), { preload })
-}
-
-/** Runs when the browser has nothing better to do. */
-export function whenIdle(work: () => void): () => void {
-  if (typeof window.requestIdleCallback !== 'function') {
-    const timer = setTimeout(work, 1500)
-    return () => clearTimeout(timer)
+  const Later = lazy(preload) as unknown as ComponentType<P>
+  /** `lazy` shows its loading state even when the code is already here, so it is only used when it is not. */
+  function Page(props: P) {
+    const [Now] = useState(() => loaded ?? Later)
+    return <Now {...props} />
   }
-  const handle = window.requestIdleCallback(work, { timeout: 4000 })
-  return () => window.cancelIdleCallback(handle)
+  return Object.assign(Page, { preload })
 }
 
 /** Keeps the rest of the app usable when one page breaks. Moving to another `place` clears the message. */

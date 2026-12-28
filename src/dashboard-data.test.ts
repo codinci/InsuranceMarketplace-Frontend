@@ -6,6 +6,7 @@ import {
   coverProgress,
   createApi,
   formatDate,
+  formatTime,
   headline,
   limitText,
   money,
@@ -252,6 +253,32 @@ describe('words', () => {
     expect(formatDate('2026-06-14T21:30:00Z')).toBe('15 Jun 2026')
     expect(formatDate('2026-06-14')).toBe('14 Jun 2026')
     expect(formatDate(null)).toBe('Not set')
+  })
+
+  it('writes dates and money as the browser would for Kenya', () => {
+    const zone = 'Africa/Nairobi'
+    const words = (timeZone: string) => new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'short', year: 'numeric' })
+    const [utc, local] = [words('UTC'), words(zone)]
+    const clock = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit' })
+    const iso = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' })
+    // A little over 11 days apart, so months, years, leap days and hours all vary.
+    for (let time = Date.UTC(1961, 0, 1); time < Date.UTC(2075, 0, 1); time += 976_543_210) {
+      const at = new Date(time)
+      const instant = at.toISOString()
+      expect(formatDate(instant)).toBe(local.format(at))
+      expect(formatDate(instant.slice(0, 10))).toBe(utc.format(at))
+      expect(formatTime(instant)).toBe(`${local.format(at)}, ${clock.format(at)}`)
+      expect(today(at)).toBe(iso.format(at))
+    }
+    const whole = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 })
+    const cents = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    for (let n = 0; n < 4000; n++) {
+      const amount = Math.round(1.0071 ** n * 100) / 100
+      if (amount > 1e11) break
+      expect(money(amount)).toBe('KES\u00a0' + (Number.isInteger(amount) ? whole : cents).format(amount))
+    }
+    expect(money(-1234.5)).toBe('\u2212KES\u00a01,234.50')
+    expect(money(0)).toBe('KES\u00a00')
   })
 
   it('writes money, limits and co-payments', () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Check as Tick, CircleAlert, Paperclip } from 'lucide-react'
 import {
   count,
@@ -491,7 +491,8 @@ export function ClaimRecord(props: {
   const leaving = useRef({ changed: false, status: current?.status, props })
   leaving.current.status = current?.status
   leaving.current.props = props
-  useEffect(
+  // Before the next page is painted, so it never shows a record from before this visit.
+  useLayoutEffect(
     () => () => {
       const { changed, status, props: last } = leaving.current
       if (!changed && (!status || !last.listed || status === last.listed)) return

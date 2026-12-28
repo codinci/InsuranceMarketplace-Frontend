@@ -32,6 +32,8 @@ type Session = {
   accessToken: string
   refreshToken: string
   timer?: ReturnType<typeof setTimeout>
+  /** Reads sent before the sign-in finished, by path. Each answers one authFetch of this session, if asked soon. */
+  early?: { until: number; answers: Map<string, Promise<Response>> }
 }
 type Listener = (user: User | null) => void
 type Problem = { code: string; fields: string[] }
@@ -41,6 +43,8 @@ const REQUEST_TIMEOUT_MS = 15_000
 const REFRESH_LEAD_MS = 60_000
 const REFRESH_ATTEMPTS = 4
 const RETRY_DELAY_MS = 10_000
+/** Long enough for the first page to be drawn, and too short for an answer to be out of date. */
+const EARLY_MS = 10_000
 const MAX_TIMER_MS = 2_147_483_647
 
 const UNAVAILABLE =
@@ -92,6 +96,13 @@ export function subscribe(listener: (user: User | null) => void): () => void {
   }
 }
 
+let earlyPaths: () => string[] = () => []
+
+/** Names the reads to send as soon as a customer's password is accepted, beside the request for their name. */
+export function readEarly(paths: () => string[]): void {
+  earlyPaths = paths
+}
+
 export async function login(email: string, password: string): Promise<User> {
   const current = ++generation
   const tokens = parseTokens(
@@ -101,9 +112,23 @@ export async function login(email: string, password: string): Promise<User> {
     }),
   )
 
+  const next: Session = {
+    accessToken: tokens.accessToken,
+    refreshToken: tokens.refreshToken,
+  }
   let user: User
   try {
     if (current !== generation) throw new AuthError(SUPERSEDED)
+    if (isCustomerToken(next.accessToken)) {
+      const answers = new Map<string, Promise<Response>>()
+      for (const path of earlyPaths()) {
+        const answer = inHand(send(path, next.accessToken))
+        // Whoever asks for it handles the failure.
+        answer.catch(() => {})
+        answers.set(path, answer)
+      }
+      next.early = { until: Date.now() + EARLY_MS, answers }
+    }
     user = parseUser(
       await request('/me', { method: 'GET', accessToken: tokens.accessToken }),
     )
@@ -118,10 +143,7 @@ export async function login(email: string, password: string): Promise<User> {
     clearTimeout(previous.timer)
     void revoke(previous.refreshToken)
   }
-  session = {
-    accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-  }
+  session = next
   scheduleRefresh(session, tokens.expiresIn)
   emit(user)
   return user
@@ -345,6 +367,32 @@ function parseTokens(body: unknown): Tokens {
   }
 }
 
+/** Only a hint about what to load. The server decides what a token may read. */
+function isCustomerToken(token: string): boolean {
+  try {
+    const claims: unknown = JSON.parse(
+      atob(token.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/')),
+    )
+    return isRecord(claims) && Array.isArray(claims.roles) && claims.roles.includes('CUSTOMER')
+  } catch {
+    return false
+  }
+}
+
+function send(path: string, token: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers)
+  headers.set('Authorization', 'Bearer ' + token)
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  return fetch(path, {
+    ...init,
+    headers,
+    mode: 'same-origin',
+    redirect: 'error',
+    cache: 'no-store',
+    signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
+  })
+}
+
 function parseUser(body: unknown): User {
   if (
     !isRecord(body) ||
@@ -370,6 +418,31 @@ function parseUser(body: unknown): User {
   }
 }
 
+/**
+ * Reads an answer in full. A browser delivers the body of a response only after it may have drawn a frame, so without
+ * this the page would draw a loading state although its records are here.
+ */
+async function inHand(sent: Promise<Response>): Promise<Response> {
+  const { status, headers, body } = await sent
+  const text = await new Response(body).text()
+  const response = new Response(text || null, { status, headers })
+  response.json = async () => JSON.parse(text)
+  return response
+}
+
+/** An early answer counts once, for a plain read. Changing anything makes the rest out of date. */
+function takeEarly(from: Session, path: string, init: RequestInit): Promise<Response> | undefined {
+  const { early } = from
+  if (!early) return undefined
+  if (init.method || Date.now() > early.until) {
+    from.early = undefined
+    return undefined
+  }
+  const answer = early.answers.get(path)
+  early.answers.delete(path)
+  return answer
+}
+
 /** Only send a session's credentials to local API routes. Never replay writes. */
 export async function authFetch(
   path: string,
@@ -386,30 +459,20 @@ export async function authFetch(
   ) {
     throw new TypeError('Expected a local API path.')
   }
-  const send = async (token: string) => {
-    const headers = new Headers(init.headers)
-    headers.set('Authorization', 'Bearer ' + token)
-    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-    const response = await fetch(path, {
-      ...init,
-      headers,
-      mode: 'same-origin',
-      redirect: 'error',
-      cache: 'no-store',
-      signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
-    })
+  const ask = async (sent: Promise<Response>) => {
+    const response = await sent
     if (current !== session) throw new AuthError(SUPERSEDED)
     return response
   }
   let token = current.accessToken
-  let response = await send(token)
+  let response = await ask(takeEarly(current, path, init) ?? send(path, token, init))
   if (
     response.status === 401 &&
     token !== current.accessToken &&
     (init.method ?? 'GET').toUpperCase() === 'GET'
   ) {
     token = current.accessToken
-    response = await send(token)
+    response = await ask(send(path, token, init))
   }
   if (
     response.status === 401 &&

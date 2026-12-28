@@ -5,17 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/sun.svg" />
     <meta name="theme-color" content="#123f35" />
-    <title>Miale | Health insurance</title>
+    <title>Sign in | Miale</title>
     <!-- Every visit starts at sign-in, so its font and photo are fetched beside the code, not after it. -->
     <link
       rel="preload"
       as="font"
       type="font/woff2"
       crossorigin
-      href="/node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2"
+      href="/src/assets/atkinson-hyperlegible-next-english.woff2"
     />
-    <link rel="preload" as="image" href="/src/assets/maasai-mara-small.webp" media="(max-width: 800px)" />
-    <link rel="preload" as="image" href="/src/assets/maasai-mara.webp" media="(min-width: 800.1px)" />
+    <link rel="preload" as="image" fetchpriority="high" href="/src/assets/maasai-mara-small.avif" media="(max-width: 800px)" />
+    <link rel="preload" as="image" fetchpriority="high" href="/src/assets/maasai-mara.avif" media="(min-width: 800.1px)" />
+    <script>
+      // The build draws the sign-in form into this page. Until the app takes it over, keep an early press for the
+      // app to send, and do not show the form to someone who opened a password reset link.
+      if (/^#\/reset-password/.test(location.hash)) document.documentElement.className = 'elsewhere'
+      addEventListener('submit', (window.earlySubmit = (event) => {
+        event.preventDefault()
+        window.earlySubmit.form = event.target
+      }))
+    </script>
   </head>
   <body style="margin: 0">
     <div id="root"></div>

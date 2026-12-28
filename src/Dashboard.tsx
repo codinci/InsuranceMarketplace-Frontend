@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { Bell, FileHeart, House, LayoutGrid, LogOut, RotateCw, ShieldCheck, UserRound, Wallet } from 'lucide-react'
 import { authFetch, type User } from './auth'
 import { Brand } from './brand'
@@ -16,12 +16,13 @@ import {
 } from './dashboard-views'
 import type { ClaimMemory } from './claims'
 import type { Memory } from './journey'
-import { page, PageBoundary, whenIdle } from './page-loader'
+import { page, PageBoundary } from './page-loader'
 import { cancelPolicy, parseCompare } from './servicing'
 import './dashboard.css'
 import './claims.css'
+import './inbox.css'
 
-// The pages above draw first. These wait until they are opened, or until the browser is idle.
+// These are fetched when a link to them is pointed at, touched or focused, so nobody pays for pages they never open.
 const InboxPage = page(() => import('./inbox-page').then((m) => m.InboxPage))
 const NewClaimPage = page(() => import('./claim-pages').then((m) => m.NewClaimPage))
 const EditClaimPage = page(() => import('./claim-pages').then((m) => m.EditClaimPage))
@@ -33,10 +34,31 @@ const ProfilePage = page(() => import('./profile-page').then((m) => m.ProfilePag
 const CancelPage = page(() => import('./servicing-cancel').then((m) => m.CancelPage))
 const ComparePage = page(() => import('./servicing-compare').then((m) => m.ComparePage))
 const PaymentDetailPage = page(() => import('./servicing-payment').then((m) => m.PaymentDetailPage))
-const LATER = [
-  InboxPage, NewClaimPage, EditClaimPage, ClaimRecord, QuoteFormPage, QuotePage, PayPage, ProfilePage, CancelPage, ComparePage,
-  PaymentDetailPage,
-]
+
+function pageFor({ section, id, action }: Route) {
+  switch (section) {
+    case 'inbox':
+      return InboxPage
+    case 'policies':
+      return action === 'pay' ? PayPage : action === 'cancel' ? CancelPage : action === 'claim' ? NewClaimPage : undefined
+    case 'claims':
+      return action || id ? ClaimRecord : undefined
+    case 'payments':
+      return id ? PaymentDetailPage : undefined
+    case 'quotes':
+      return QuotePage
+    case 'plans':
+      return action === 'quote' ? QuoteFormPage : action === 'compare' ? ComparePage : undefined
+    case 'account':
+      return action === 'edit' ? ProfilePage : undefined
+  }
+}
+
+/** Fetches the code of the page behind a link, so it is on its way before the link is followed. */
+function prepare({ target }: { target: EventTarget | null }) {
+  const href = target instanceof Element && target.closest('a[href^="#/"]')?.getAttribute('href')
+  if (href) void pageFor(parseRoute(href))?.preload().catch(() => {})
+}
 
 const NAV = [
   { section: 'overview', text: 'Overview', Icon: House },
@@ -66,7 +88,6 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
     api.forgetCover()
     api.forgetClaims()
   }, [api, route.section])
-  useEffect(() => whenIdle(() => LATER.forEach((later) => void later.preload().catch(() => {}))), [])
   // A quote belongs to the plans the customer is choosing from.
   const current = route.section === 'quotes' ? 'plans' : route.section
   // Reloading a page with a form on it would discard the answers.
@@ -79,7 +100,7 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
   )
 
   return (
-    <div className="dash">
+    <div className="dash" onPointerDown={prepare} onMouseOver={prepare} onFocus={prepare}>
       <header className="dash-top">
         <a className="dash-brand" href={link('overview')} aria-label="Miale, overview">
           <Brand />
@@ -114,14 +135,13 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
       </header>
       <main className="dash-main" ref={main}>
         <PageBoundary place={hash}>
-          <Suspense fallback={<Async resource={{ state: 'loading' }} what="this page" rows={5}>{() => null}</Async>}>
-            {route.section === 'inbox' ? (
+          {route.section === 'inbox' ? (
+            <Opened hash={hash} main={main}>
               <InboxPage key={version} fetcher={authFetch} />
-            ) : (
-              <View key={version} {...{ api, route, user, onLogout, selectedId, select, memory, claimMemory }} />
-            )}
-            <Arrive hash={hash} main={main} />
-          </Suspense>
+            </Opened>
+          ) : (
+            <View key={version} {...{ api, route, user, onLogout, selectedId, select, memory, claimMemory, hash, main }} />
+          )}
         </PageBoundary>
         {!hasForm && (
           <div className="dash-refresh">
@@ -142,11 +162,27 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
   )
 }
 
+type Place = { hash: string; main: RefObject<HTMLElement | null> }
+
+/** A page that may still be on its way. Only the page itself waits, so what surrounds it keeps its state. */
+function Opened({ hash, main, children }: Place & { children: ReactNode }) {
+  return (
+    <Suspense fallback={<Async resource={{ state: 'loading' }} what="this page" rows={5}>{() => null}</Async>}>
+      {children}
+      <Arrive hash={hash} main={main} />
+    </Suspense>
+  )
+}
+
 /** Starts each page at its top and heading. Inside the suspended part, so it waits for a page that is still loading. */
-function Arrive({ hash, main }: { hash: string; main: RefObject<HTMLElement | null> }) {
+function Arrive({ hash, main }: Place) {
   useEffect(() => {
-    window.scrollTo(0, 0)
-    main.current?.querySelector('h1')?.focus({ preventScroll: true })
+    // Both need the page laid out. In the next frame that happens once, and not again for each record that is here.
+    const frame = requestAnimationFrame(() => {
+      window.scrollTo(0, 0)
+      main.current?.querySelector('h1')?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
   }, [hash, main])
   return null
 }
@@ -165,8 +201,16 @@ type ViewProps = {
 const cancel = (policyId: string) => cancelPolicy(authFetch, policyId)
 const never = () => new Promise<never>(() => {})
 
+function View({ hash, main, ...props }: ViewProps & Place) {
+  return (
+    <Opened hash={hash} main={main}>
+      {usePage(props)}
+    </Opened>
+  )
+}
+
 /** Loads what the current page needs and hands it to a view that only draws. */
-function View({ api, route, user, onLogout, selectedId, select, memory, claimMemory }: ViewProps) {
+function usePage({ api, route, user, onLogout, selectedId, select, memory, claimMemory }: ViewProps): ReactNode {
   const { section, id, action } = route
   // Part of the key of every record that a profile, purchase, payment or claim can change.
   const [revision, setRevision] = useState(0)

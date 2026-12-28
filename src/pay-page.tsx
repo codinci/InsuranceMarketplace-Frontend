@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { RotateCw } from 'lucide-react'
 import {
   DashboardError,
@@ -66,7 +66,8 @@ export function PayPage(props: {
 
   const changed = useRef(props.onChanged)
   changed.current = props.onChanged
-  useEffect(() => {
+  // Before the next page is painted, so it never shows a record from before this visit.
+  useLayoutEffect(() => {
     mounted.current = true
     open()
     return () => {

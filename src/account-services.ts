@@ -81,6 +81,7 @@ export function passwordProblem(password: string): string {
  * the address is not a reset link, and an empty string when the link is damaged.
  */
 export function takeResetToken(): string | undefined {
+  if (typeof window === 'undefined') return undefined
   const match = /^#\/reset-password(?:\?(.*))?$/.exec(window.location.hash)
   if (!match) return undefined
   window.history.replaceState(null, '', window.location.pathname + window.location.search)

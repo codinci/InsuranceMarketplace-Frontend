@@ -270,7 +270,7 @@ describe('insurer themes', () => {
       />,
     )
     for (const page of [onOverview, onPolicy]) {
-      expect(page).toContain(`class="dash-policy" data-insurer="${theme}"`)
+      expect(page.match(/<article[^>]*>/)?.[0]).toContain(`data-insurer="${theme}"`)
       expect(page.includes('https://creativecommons.org/licenses/by/2.0/')).toBe(theme === 'baobab')
     }
   })

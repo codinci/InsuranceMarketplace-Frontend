@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { RotateCw } from 'lucide-react'
 import {
   count,
@@ -75,7 +75,8 @@ export function CancelPage(props: {
     api.forgetCover()
     changed.current()
   }, [api])
-  useEffect(() => {
+  // Before the next page is painted, so it never shows a record from before this visit.
+  useLayoutEffect(() => {
     mounted.current = true
     open()
     return () => {
