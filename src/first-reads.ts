@@ -4,7 +4,8 @@
  */
 export function firstReads(hash = window.location.hash): string[] {
   const both = ['/api/v1/claims?page=0&size=100', '/api/v1/insurers?page=0&size=100']
-  if (/^(#\/?)?$/.test(hash)) return ['/api/v1/policies?page=0&size=100', ...both]
+  const payments = '/api/v1/payments/mine?page=0&size=100'
+  if (/^(#\/?)?$/.test(hash)) return ['/api/v1/policies?page=0&size=100', payments, ...both]
   const policy = /^#\/policies\/([\w-]+)$/.exec(hash)
   return policy ? [`/api/v1/policies/${policy[1]}`, ...both] : []
 }

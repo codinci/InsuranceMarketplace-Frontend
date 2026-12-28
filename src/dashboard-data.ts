@@ -149,9 +149,8 @@ export type Payment = {
 }
 export type Payments = {
   items: Payment[]
+  /** Older payments exist that are not in `items`, so a missing payment says nothing about its policy. */
   partial: boolean
-  /** Policies and claims left out of a partial list, so having no payment here says nothing about them. */
-  unchecked?: string[]
 }
 export type Insurer = { id: string; code: string; name: string }
 export type Plan = {
@@ -285,13 +284,7 @@ async function failure(response: Response): Promise<DashboardError> {
 
 type Page<T> = { content: T[]; totalPages: number }
 
-/** The gateway allows a burst of 100 requests, and payments need one request per reference. */
-export const PAYMENT_LOOKUPS = 30
-const LOOKUPS_AT_ONCE = 5
-/** The overview shows only a few payments, so it looks up only the policies and claims that matter most. */
-export const OVERVIEW_LOOKUPS = 8
-const HISTORY = '/api/v1/payments#'
-const PAID_OUT = ['APPROVED', 'PAYOUT_PENDING', 'PAID', 'PAYOUT_FAILED']
+const HISTORY = '/api/v1/payments/mine'
 
 /** One try at paying a premium. The key makes a repeat return the first result, not charge again. */
 export type PayAttempt = {
@@ -350,11 +343,16 @@ export function createApi(fetcher: Fetcher) {
 
   const get = <T>(path: string) => cached(path, () => read<T>(path))
 
+  async function readPage<T>(path: string, page: number): Promise<Page<T>> {
+    const body = await read<Page<T> | null>(`${path}?page=${page}&size=100`)
+    if (!body || !Array.isArray(body.content)) throw new DashboardError(502)
+    return body
+  }
+
   async function pages<T>(path: string): Promise<T[]> {
     const items: T[] = []
     for (let page = 0; ; page++) {
-      const body = await read<Page<T> | null>(`${path}?page=${page}&size=100`)
-      if (!body || !Array.isArray(body.content)) throw new DashboardError(502)
+      const body = await readPage<T>(path, page)
       items.push(...body.content)
       if (!body.content.length || page + 1 >= body.totalPages) return items
     }
@@ -493,28 +491,18 @@ export function createApi(fetcher: Fetcher) {
       items: await read<Payment[]>(`/api/v1/payments?referenceId=${id(referenceId)}`),
       partial: false,
     }),
-    payments: (limit = PAYMENT_LOOKUPS) =>
-      cached(HISTORY + limit, async (): Promise<Payments> => {
-        const [ownPolicies, ownClaims] = await Promise.all([policies(), claims()])
-        // Unpaid policies first: whether their premium has arrived decides what the customer is asked to do.
-        const sorted = sortPolicies(ownPolicies, today())
-        const unpaid = (policy: PolicySummary) => policy.status === 'PENDING_PAYMENT'
-        const references = [
-          ...[...sorted.filter(unpaid), ...sorted.filter((policy) => !unpaid(policy))].map((policy) => policy.id),
-          ...ownClaims.filter((claim) => PAID_OUT.includes(claim.status)).map((claim) => claim.id),
-        ]
-        const wanted = references.slice(0, limit)
-        const items: Payment[] = []
-        for (let i = 0; i < wanted.length; i += LOOKUPS_AT_ONCE) {
-          const batch = await Promise.all(
-            wanted
-              .slice(i, i + LOOKUPS_AT_ONCE)
-              .map((reference) => get<Payment[]>(`/api/v1/payments?referenceId=${id(reference)}`)),
-          )
-          items.push(...batch.flat())
+    /** The newest payments, up to this many pages. Pages that were read before are not asked for again. */
+    payments: (pages = 1) =>
+      cached(`${HISTORY}#${pages}`, async (): Promise<Payments> => {
+        const items = new Map<string, Payment>()
+        let partial = true
+        for (let page = 0; partial && page < pages; page++) {
+          const body = await cached(`${HISTORY}?page=${page}`, () => readPage<Payment>(HISTORY, page))
+          // A payment made between two reads pushes the last one of a page onto the next page as well.
+          for (const payment of body.content) items.set(payment.id, payment)
+          partial = body.content.length > 0 && page + 1 < body.totalPages
         }
-        items.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        return { items, partial: references.length > wanted.length, unchecked: references.slice(limit) }
+        return { items: [...items.values()], partial }
       }),
   }
 }
@@ -633,11 +621,11 @@ export const isOpenClaim = (claim: Claim) => !CLOSED_CLAIMS.includes(claim.statu
 
 /**
  * Whether the premium of an unconfirmed policy has arrived, leaving out any refund filed under the same policy.
- * Unknown until its payments were really looked up, so nobody is asked to pay twice.
+ * Unknown when it could be among older payments that were not read, so nobody is asked to pay twice.
  */
 export function premiumState(payments: Payments | undefined, policyId: string): 'received' | 'owed' | 'unknown' {
-  if (!payments || payments.unchecked?.includes(policyId)) return 'unknown'
-  const premium = payments.items.find((payment) => payment.referenceType === 'POLICY' && payment.referenceId === policyId)
+  const premium = payments?.items.find((payment) => payment.referenceType === 'POLICY' && payment.referenceId === policyId)
+  if (!premium && payments?.partial !== false) return 'unknown'
   return premium?.status === 'SUCCEEDED' ? 'received' : 'owed'
 }
 

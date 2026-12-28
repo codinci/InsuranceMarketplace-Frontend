@@ -179,7 +179,7 @@ describe('overview', () => {
     const pending = { ...policy, status: 'PENDING_PAYMENT' }
     const show = (payments: OverviewProps['payments']) => overview({ policies: ready([pending]), payments })
     expect(show(ready({ items: [], partial: false }))).toMatch(/Pay KES [\d,]+ for Acacia Premier/)
-    for (const unknown of [loading, failed, ready({ items: [], partial: true, unchecked: ['p1'] })]) {
+    for (const unknown of [loading, failed, ready({ items: [], partial: true })]) {
       const page = show(unknown)
       expect(page).toContain('Check payment status for Acacia Premier')
       expect(page).not.toContain('Pay KES')

@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStor
 import { Bell, FileHeart, House, LayoutGrid, LogOut, RotateCw, ShieldCheck, UserRound, Wallet } from 'lucide-react'
 import { authFetch, type User } from './auth'
 import { Brand } from './brand'
-import { OVERVIEW_LOOKUPS, PAYMENT_LOOKUPS, createApi, link, parseRoute, sortPolicies, today, type Api, type Route } from './dashboard-data'
+import { createApi, link, parseRoute, sortPolicies, today, type Api, type Route } from './dashboard-data'
 import { Async, dataOf, useResource } from './dashboard-parts'
 import {
   AccountPage,
@@ -227,13 +227,12 @@ function usePage({ api, route, user, onLogout, selectedId, select, memory, claim
   const policies = useResource(`policies:${needsPolicies}:${revision}`, needsPolicies ? api.policies : never)
   const claims = useResource(`claims:${needsClaims}:${revision}`, needsClaims ? api.claims : never)
   const catalogue = useResource(`catalogue:${needsNames}`, needsNames ? api.catalogue : never)
-  const [paymentLimit, setPaymentLimit] = useState(PAYMENT_LOOKUPS)
-  const lookups = section === 'overview' ? OVERVIEW_LOOKUPS : paymentLimit
+  const [paymentPages, setPaymentPages] = useState(1)
   const policyRef = section === 'policies' && !action ? id : undefined
   const needsPayments = section === 'overview' || (section === 'payments' && !id)
   const payments = useResource(
-    `payments:${policyRef ?? needsPayments}:${revision}:${lookups}`,
-    policyRef ? () => api.paymentsFor(policyRef) : needsPayments ? () => api.payments(lookups) : never,
+    `payments:${policyRef ?? needsPayments}:${revision}:${paymentPages}`,
+    policyRef ? () => api.paymentsFor(policyRef) : needsPayments ? () => api.payments(paymentPages) : never,
   )
 
   const owned = sortPolicies(dataOf(policies) ?? [], day)
@@ -290,7 +289,7 @@ function usePage({ api, route, user, onLogout, selectedId, select, memory, claim
       return id ? (
         <PaymentDetailPage key={id} paymentId={id} {...{ api, policies, claims }} catalogue={names} />
       ) : (
-        <PaymentsPage payments={payments} onMore={() => setPaymentLimit((limit) => limit + PAYMENT_LOOKUPS)} />
+        <PaymentsPage payments={payments} onMore={() => setPaymentPages((pages) => pages + 1)} />
       )
     case 'quotes':
       return <QuotePage key={id} {...{ user, quote, plan, profile, day, memory, api, onChanged }} catalogue={names} />

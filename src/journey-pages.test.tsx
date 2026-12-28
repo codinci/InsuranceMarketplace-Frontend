@@ -144,6 +144,8 @@ function backend() {
         return db.policy ? reply(db.policy) : refuse(404, 'POLICY_NOT_FOUND')
       case 'GET /api/v1/claims':
         return page([])
+      case 'GET /api/v1/payments/mine':
+        return page(db.payment ? [db.payment] : [])
       case 'GET /api/v1/payments':
         return reply(db.payment ? [db.payment] : [])
       case 'GET /api/v1/payments/y1':
