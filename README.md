@@ -34,7 +34,7 @@ The backend keeps recovery off by default, and the app then says it is unavailab
 
 The dashboard reads customer data from the gateway under `/api/v1`. It uses the signed-in customer's access token for each request. The **Inbox** beside the account link lists the customer's own notifications, newest first. The backend does not record which ones were read, so there is no unread count. Staff accounts open the staff workspace instead. No sample policies, claims or payments are bundled with the app.
 
-Payments come from one list of everything the customer paid or was paid, read 100 at a time. While older payments have not been read, the app says a premium is owed only if it has seen that premium unpaid.
+Payments come from one list of everything the customer paid or was paid, read 100 at a time. Opening **Payments** reads the newest ones again, because payouts and refunds arrive without the customer doing anything in the app. While older payments have not been read, the app says a premium is owed only if it has seen that premium unpaid.
 
 Policy cards and plan listings take their photo and accents from the insurer code. An insurer without a theme gets a neutral one. See the [insurer themes and photo credits](BRAND.md#insurer-themes).
 

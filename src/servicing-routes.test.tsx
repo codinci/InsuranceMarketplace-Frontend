@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import Dashboard from './Dashboard'
@@ -81,6 +81,77 @@ it('reaches a payout on an older page and opens its complete history', async () 
   await userEvent.click(link)
   await screen.findByText('There are no others.')
   expect(reads.slice(2).sort()).toEqual(['/api/v1/payments/payout', '/api/v1/payments?referenceId=c-payout'])
+})
+
+it('reads the payments again each time the list is opened, so a payout that arrived since is there', async () => {
+  const payment = (id: string, referenceType: string, status: string) => ({
+    id, referenceType, referenceId: 'r-' + id, referenceNumber: 'REF-' + id, createdAt: '2026-01-01T00:00:00Z', amount: 1000, currency: 'KES', status,
+  })
+  let content = [payment('refund', 'REFUND', 'FAILED')]
+  let status = 200
+  const reads: string[] = []
+  net.fetch = async (path) => {
+    if (!path.startsWith('/api/v1/payments/mine?')) return new Response(JSON.stringify({ content: [], totalPages: 0 }))
+    reads.push(path)
+    return new Response(JSON.stringify({ content, totalPages: 1 }), { status })
+  }
+  const ui = userEvent.setup()
+  window.history.replaceState(null, '', '#/payments')
+  render(<Dashboard user={user} onLogout={() => {}} />)
+  const visitClaimsAndReturn = async () => {
+    await ui.click(screen.getByRole('link', { name: 'Claims' }))
+    await screen.findByRole('heading', { level: 1, name: 'Claims' })
+    await ui.click(screen.getByRole('link', { name: 'Payments' }))
+  }
+  expect((await screen.findByRole('link', { name: /REF-refund/ })).textContent).toContain('Delayed')
+  expect(reads).toHaveLength(1)
+  // The insurer pays the claim and repeats the refund, and nothing tells the page.
+  content = [payment('payout', 'CLAIM', 'SUCCEEDED'), payment('refund', 'REFUND', 'SUCCEEDED')]
+  await visitClaimsAndReturn()
+  expect((await screen.findByRole('link', { name: /REF-payout/ })).textContent).toContain('Paid to you')
+  expect(screen.getByRole('link', { name: /REF-refund/ }).textContent).not.toContain('Delayed')
+  expect(reads).toHaveLength(2)
+  // Without an answer, what was read before stays, and the page says that the new read failed.
+  status = 503
+  await visitClaimsAndReturn()
+  expect((await screen.findByRole('alert')).textContent).toContain('load your payments')
+  expect(screen.getByRole('link', { name: /REF-payout/ })).toBeTruthy()
+})
+
+it('keeps the payments on screen while older ones load or fail, then goes on at the first older one', async () => {
+  const payment = (id: string) => ({
+    id, referenceType: 'CLAIM', referenceId: 'c-' + id, referenceNumber: 'CLM-' + id, createdAt: '2026-01-01T00:00:00Z', amount: 1000, currency: 'KES', status: 'SUCCEEDED',
+  })
+  const older: ((response: Response) => void)[] = []
+  const reads: string[] = []
+  net.fetch = async (path) => {
+    if (!path.startsWith('/api/v1/payments/mine?')) return new Response(JSON.stringify({ content: [], totalPages: 0 }))
+    reads.push(path)
+    if (path.includes('page=1')) return new Promise((answer) => older.push(answer))
+    return new Response(JSON.stringify({ content: [payment('4'), payment('3')], totalPages: 2 }))
+  }
+  const ui = userEvent.setup()
+  window.history.replaceState(null, '', '#/payments')
+  render(<Dashboard user={user} onLogout={() => {}} />)
+  await ui.click(await screen.findByRole('button', { name: 'Load more payments' }))
+  const waiting = await screen.findByRole('button', { name: 'Loading older payments…' })
+  expect(document.activeElement).toBe(waiting)
+  expect(screen.getByRole('link', { name: /CLM-4/ })).toBeTruthy()
+  // Pressing it again does not skip a page.
+  await ui.click(waiting)
+  await waitFor(() => expect(older).toHaveLength(1))
+  older[0]!(new Response('{}', { status: 503 }))
+  expect((await screen.findByRole('alert')).textContent).toContain('older payments')
+  expect(screen.getByRole('link', { name: /CLM-3/ })).toBeTruthy()
+  await ui.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(older).toHaveLength(2))
+  older[1]!(new Response(JSON.stringify({ content: [payment('2'), payment('1')], totalPages: 2 })))
+  const next = await screen.findByRole('link', { name: /CLM-2/ })
+  await waitFor(() => expect(document.activeElement).toBe(next))
+  expect(screen.getAllByRole('link', { name: /CLM-/ })).toHaveLength(4)
+  expect(screen.queryByRole('button', { name: /payments/ })).toBeNull()
+  // The first page was not asked for again.
+  expect(reads.map((path) => /page=(\d)/.exec(path)![1])).toEqual(['0', '1', '1'])
 })
 
 it('keeps the plans a customer picks while they browse, and leads to the comparison', async () => {

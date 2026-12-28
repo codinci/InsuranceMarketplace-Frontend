@@ -136,7 +136,7 @@ Three backend changes, each on its own branch, replace work the app did itself. 
 
 | Page or action | Before | Now |
 | --- | --- | --- |
-| Payment history | One request for each policy and claim: up to 8 on the overview, and up to 30 at a time on Payments. | One request per 100 payments, `GET /api/v1/payments/mine`. |
+| Payment history | One request for each policy and claim: up to 8 on the overview, and up to 30 at a time on Payments. | One request per 100 payments, `GET /api/v1/payments/mine`, sent again each time Payments is opened. |
 | Plan catalogue | The insurers, then one request for each insurer. | The insurers and all plans side by side, `GET /api/v1/insurers` and `GET /api/v1/plans`. |
 | Reloading the page | Signed the customer out. | `POST /api/v1/auth/session/refresh`, then the account and the page. |
 | Refresh token | In the page's memory, sent in request bodies. | In an `HttpOnly` cookie that only the session endpoints receive. |
@@ -145,8 +145,12 @@ Three backend changes, each on its own branch, replace work the app did itself. 
 
 1. Sign in as a customer with several policies. The overview asks for payments once. Payments lists premiums, payouts and refunds, newest first, and an unpaid premium still shows as owed.
 2. Open the plan list. There are two requests, whatever the number of insurers. Comparing two plans still works.
-3. Reload on a policy. The same policy opens without a sign-in form in between. Under Application, the `refresh_session` cookie is marked HttpOnly, and Local Storage holds only `miale.session`.
-4. Open a second tab, then sign out in the first. The second returns to sign-in. A reload of either stays there.
-5. Go offline, sign out, go online again. The network panel shows `DELETE /api/v1/auth/session`.
+3. Have an insurer pay a claim, or cancel a policy that gives a refund. Leave Payments and open it again. The payout or refund is there without **Refresh**.
+4. As a customer with more than 100 payments, choose **Load more payments**. The list stays on screen and focus moves to the first older payment. Until everything is read, the overview says **Check payment status** for an unpaid policy whose premium it has not seen.
+5. Reload on a policy. The same policy opens without a sign-in form in between. Under Application, the `refresh_session` cookie is marked HttpOnly, and Local Storage holds only `miale.session`.
+6. Open a second tab, then sign out in the first. The second returns to sign-in. A reload of either stays there.
+7. Go offline, sign out, go online again. The network panel shows `DELETE /api/v1/auth/session`.
+
+**Checked against the real services.** The production build ran in Chromium against a temporary stack with the three backend changes merged: the gateway, auth, policy, claim and payment services, Kafka, Postgres and object storage. All accounts and payments were made up, and the stack was removed afterwards. It covered a premium that was due, declined and then paid, a claim payout, a cancellation refund, a declined payout and refund that an administrator repeated, 231 payments over three pages, a second customer who sees none of it, and steps 1 to 7. The notification service was left out, so the inbox was not part of this check. A refund appears about a second after a cancellation. Payments opened sooner than that shows it on the next visit.
 
 **Limits.** Tabs share one session, so two people cannot use two accounts in one browser profile. Unfinished forms are still lost on a reload. A browser that blocks storage signs out on a reload, as before. An access token that was already issued works until it expires, at most 15 minutes after a sign-out.

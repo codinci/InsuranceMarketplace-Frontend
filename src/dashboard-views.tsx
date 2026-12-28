@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CircleAlert, Wallet } from 'lucide-react'
 import type { User } from './auth'
 import {
@@ -570,26 +570,54 @@ export function ClaimsPage({ claims }: { claims: Resource<Claim[]> }) {
 /* ---------- Payments, plans and account ---------- */
 
 export function PaymentsPage({ payments, onMore }: { payments: Resource<Payments>; onMore: () => void }) {
+  // What was read before stays on screen while the list is read again or older payments load, and if that fails.
+  const seen = useRef<Payments | undefined>(undefined)
+  if (payments.state === 'ready') seen.current = payments.data
+  const shown = seen.current
+  const list = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  /** How many payments there were when more were asked for. */
+  const asked = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (payments.state !== 'ready' || asked.current === undefined) return
+    const first = list.current?.querySelectorAll('a')[asked.current]
+    asked.current = undefined
+    // Go on at the first older payment, unless the customer has moved elsewhere. The button may be gone by now.
+    if ([button.current, document.body, null].includes(document.activeElement as HTMLButtonElement)) first?.focus()
+  }, [payments])
+  function more() {
+    if (payments.state !== 'ready') return
+    asked.current = payments.data.items.length
+    onMore()
+  }
   return (
     <>
       <PageHead title="Payments" text="Premiums you pay, and payouts and refunds paid to you." />
-      <Async resource={payments} what="your payments" rows={4}>
-        {({ items, partial }) => (
-          <>
-            {items.length ? (
-              <PaymentList payments={items} />
-            ) : partial ? null : (
+      {!shown ? (
+        <Async resource={payments} what="your payments" rows={4}>{() => null}</Async>
+      ) : (
+        <>
+          <div ref={list}>
+            {shown.items.length ? (
+              <PaymentList payments={shown.items} />
+            ) : shown.partial ? null : (
               <Empty title="No payments yet">Premiums, claim payouts and refunds will appear here.</Empty>
             )}
-            {partial && (
+          </div>
+          {payments.state === 'error' ? (
+            <Async resource={payments} what={asked.current === undefined ? 'your payments' : 'older payments'}>{() => null}</Async>
+          ) : (
+            shown.partial && (
               <>
-                <PartialHistory />
-                <button type="button" className="dash-button" onClick={onMore}>Load more payments</button>
+                <p className="dash-more">These are your {shown.items.length} newest payments.</p>
+                <button type="button" className="dash-button" ref={button} aria-disabled={payments.state === 'loading'} onClick={more}>
+                  {payments.state === 'loading' ? 'Loading older payments…' : 'Load more payments'}
+                </button>
               </>
-            )}
-          </>
-        )}
-      </Async>
+            )
+          )}
+        </>
+      )}
     </>
   )
 }

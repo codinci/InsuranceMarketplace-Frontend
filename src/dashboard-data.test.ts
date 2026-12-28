@@ -158,6 +158,16 @@ describe('client', () => {
     expect(fetcher.mock.calls.map(([path]) => path).sort()).toEqual([CLAIMS, PAYMENTS, POLICIES])
   })
 
+  it('forgets the payments alone, every page of them', async () => {
+    const fetcher = server({ [POLICIES]: page([policy()]), [PAYMENTS]: page([{ id: 'y2' }], 2), [OLDER_PAYMENTS]: page([{ id: 'y1' }], 2) })
+    const api = createApi(fetcher)
+    await Promise.all([api.policies(), api.payments(2)])
+    fetcher.mockClear()
+    api.forgetPayments()
+    await Promise.all([api.policies(), api.payments(2)])
+    expect(fetcher.mock.calls.map(([path]) => path)).toEqual([PAYMENTS, OLDER_PAYMENTS])
+  })
+
   it('reads the plans of every insurer in one list, and still names an insurer that sells none', async () => {
     const insurers = Array.from({ length: 12 }, (_, i) => ({ id: `i${i}`, code: `INS-${i}`, name: `Insurer ${i}` }))
     const plan = (id: string, insurerCode: string) => ({ id, insurerCode, code: 'STANDARD', name: `Plan ${id}` })
