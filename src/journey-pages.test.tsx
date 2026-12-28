@@ -208,7 +208,7 @@ const show = (hash: string) => {
 }
 const button = (name: string | RegExp) => screen.findByRole('button', { name })
 const heading = (name: string) => screen.findByRole('heading', { name })
-const date = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } })
+const date = (input: HTMLElement, value: string) => fireEvent.input(input, { target: { value } })
 
 let db: ReturnType<typeof backend>['db']
 let refuse: ReturnType<typeof backend>['refuse']
@@ -239,7 +239,7 @@ it('takes a new customer from a plan to paid family cover', async () => {
   await ui.click(main.getByRole('radio', { name: 'Female' }))
   await ui.click(screen.getByRole('button', { name: 'Add child' }))
   const child = within(screen.getByRole('group', { name: 'Child' }))
-  expect(document.activeElement).toBe(child.getByLabelText('Date of birth'))
+  await waitFor(() => expect(document.activeElement).toBe(child.getByLabelText('Date of birth')))
   date(child.getByLabelText('Date of birth'), '2015-01-01')
   await ui.click(child.getByRole('radio', { name: 'Male' }))
   await ui.dblClick(screen.getByRole('button', { name: 'Get my quote' }))

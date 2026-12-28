@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { logout } from './auth'
-import { App } from './main'
-
-vi.mock('@fontsource-variable/atkinson-hyperlegible-next/wght.css', () => ({}))
+import { firstReads } from './first-reads'
+import { App, start } from './main'
+import { signInPage } from './prerender'
 
 const TOKEN = 'Ab_-'.repeat(10) + 'xyz'
 const PASSWORD = 'a-long-enough-password'
@@ -15,6 +16,7 @@ const ADJUSTER = { ...CUSTOMER, id: 's1', firstName: 'Baraka', roles: ['ADJUSTER
 
 /** The real session code against a small gateway. */
 let account: { user: typeof CUSTOMER | typeof ADJUSTER; password: string; used: boolean }
+let accessToken: string
 let calls: { path: string; body: any; auth: string | null }[]
 const callsTo = (path: string) => calls.filter((call) => call.path.startsWith(path))
 
@@ -27,7 +29,7 @@ async function gateway(input: RequestInfo | URL, init: RequestInit = {}): Promis
   switch (path.split('?')[0]) {
     case '/api/v1/auth/login':
       return body.password === account.password
-        ? reply({ accessToken: 'access', refreshToken: 'refresh', tokenType: 'Bearer', expiresIn: 900 })
+        ? reply({ accessToken, refreshToken: 'refresh', tokenType: 'Bearer', expiresIn: 900 })
         : reply({ code: 'INVALID_CREDENTIALS' }, 401)
     case '/api/v1/auth/me':
       return reply(account.user)
@@ -78,6 +80,7 @@ async function setPassword() {
 beforeEach(() => {
   account = { user: CUSTOMER, password: PASSWORD, used: false }
   calls = []
+  accessToken = 'access'
   window.history.replaceState(null, '', '/')
   vi.stubGlobal('fetch', vi.fn(gateway))
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
@@ -215,5 +218,69 @@ describe('signed-in navigation', () => {
     go('/#/inbox')
     expect(screen.queryByRole('link', { name: 'Inbox' })).toBeNull()
     expect(callsTo('/api/v1/notifications')).toHaveLength(0)
+  })
+})
+
+describe('the first page after sign-in', () => {
+  it.each(['/', '/#/policies/p1'])('asks for its records early and only once, at %s', async (address) => {
+    window.history.replaceState(null, '', address)
+    accessToken = `head.${btoa(JSON.stringify({ roles: ['CUSTOMER'] })).replace(/=+$/, '')}.sign`
+    const early = firstReads()
+    expect(early).toHaveLength(3)
+    render(<App />)
+    await signIn()
+    await screen.findByRole('link', { name: 'Inbox' })
+    await waitFor(() => expect(document.querySelector('.dash-loading')).toBeNull())
+    const reads = calls.map((call) => call.path)
+    for (const path of early) expect(reads.filter((read) => read === path)).toHaveLength(1)
+    expect(Math.max(...early.map((path) => reads.indexOf(path)))).toBeLessThan(reads.indexOf('/api/v1/auth/me'))
+  })
+})
+
+describe('the sign-in page drawn by the build', () => {
+  let root: HTMLElement
+  beforeEach(() => {
+    root = document.body.appendChild(document.createElement('div'))
+    root.innerHTML = signInPage()
+  })
+  afterEach(async () => {
+    await act(() => createRoot(root).unmount())
+    root.remove()
+    delete window.earlySubmit
+    document.documentElement.className = ''
+  })
+
+  it('is taken over in place, keeping what was typed and where', async () => {
+    const email = screen.getByLabelText<HTMLInputElement>('Email address')
+    const html = root.innerHTML
+    email.value = CUSTOMER.email
+    email.focus()
+    await act(() => start(root))
+    expect(root.innerHTML).toBe(html)
+    expect(screen.getByLabelText('Email address')).toBe(email)
+    expect(email.value).toBe(CUSTOMER.email)
+    expect(document.activeElement).toBe(email)
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(document.activeElement).toBe(await heading('Create account'))
+  })
+
+  it('sends a form that was submitted before the app was ready', async () => {
+    const form = root.querySelector('form')!
+    expect(form.method).toBe('post')
+    screen.getByLabelText<HTMLInputElement>('Email address').value = CUSTOMER.email
+    screen.getByLabelText<HTMLInputElement>('Password').value = PASSWORD
+    window.earlySubmit = Object.assign((event: Event) => event.preventDefault(), { form })
+    await act(() => start(root))
+    expect(await screen.findByRole('link', { name: 'Inbox' })).toBeTruthy()
+    expect(callsTo('/api/v1/auth/login')).toHaveLength(1)
+  })
+
+  it('gives way to a password reset link', async () => {
+    document.documentElement.className = 'elsewhere'
+    window.history.replaceState(null, '', `/#/reset-password?token=${TOKEN}`)
+    await act(() => start(root))
+    await heading('Choose a new password')
+    expect(screen.queryByLabelText('Email address')).toBeNull()
+    expect(document.documentElement.className).toBe('')
   })
 })

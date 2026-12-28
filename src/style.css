@@ -12,8 +12,10 @@
   --honey: #efaa4b;
   /* The focus ring. Dark on white pages; surfaces that are dark themselves set a light one. */
   --focus: #19634f;
+  /* Arial until the font arrives: it is nearly as wide, so little moves, and quicker to find than system-ui. */
   font:
     17px/1.45 'Atkinson Hyperlegible Next Variable',
+    Arial,
     system-ui,
     sans-serif;
   color: var(--pine);
@@ -46,6 +48,9 @@ button:hover {
 button:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 4px;
+}
+.elsewhere #root {
+  visibility: hidden;
 }
 main {
   display: grid;
@@ -234,7 +239,7 @@ footer button {
 aside {
   --focus: #fff;
   position: relative;
-  background: var(--pine) url('./assets/maasai-mara.webp') 61% center / cover no-repeat;
+  background: var(--pine) url('./assets/maasai-mara.avif') 61% center / cover no-repeat;
 }
 /* The photo is near black here, so plain white text is easy to read. */
 aside p {
@@ -302,7 +307,7 @@ h2 {
   }
   aside {
     height: clamp(116px, 18svh, 200px);
-    background-image: url('./assets/maasai-mara-small.webp');
+    background-image: url('./assets/maasai-mara-small.avif');
     background-position: center 53%;
   }
   aside p {

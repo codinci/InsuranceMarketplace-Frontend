@@ -521,40 +521,38 @@ export function createApi(fetcher: Fetcher) {
 
 /* ---------- Words, money and dates ---------- */
 
-const ZONE = 'Africa/Nairobi'
 const DAY = 86_400_000
+/** Nairobi is three hours ahead of UTC all year. */
+const NAIROBI = 3 * 3_600_000
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec']
 
-// Made once: building a formatter costs far more than using it, and long lists format every row.
-const ISO_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
-const dayFormat = (timeZone: string) =>
-  new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'short', year: 'numeric' })
-const CALENDAR_DAY = dayFormat('UTC')
-const LOCAL_DAY = dayFormat(ZONE)
-const LOCAL_TIME = new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' })
-const WHOLE = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 })
-const CENTS = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+// Written out because the browser's own formatters take a phone a fifth of a second to set up, before anything is
+// drawn. dashboard-data.test.ts checks that both give the same text.
+const inWords = (date: Date) => `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`
+const inNairobi = (date: Date) => new Date(date.getTime() + NAIROBI)
 
 /** The insurer's business date, as YYYY-MM-DD. */
-export const today = (now = new Date()): string => ISO_DAY.format(now)
+export const today = (now = new Date()): string => inNairobi(now).toISOString().slice(0, 10)
 
 export function formatDate(value: string | null | undefined): string {
   if (!value) return 'Not set'
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value)
   const date = new Date(dateOnly ? value + 'T00:00:00Z' : value)
   if (Number.isNaN(date.getTime())) return 'Not set'
-  return (dateOnly ? CALENDAR_DAY : LOCAL_DAY).format(date)
+  return inWords(dateOnly ? date : inNairobi(date))
 }
 
 /** An instant in Nairobi time, for deadlines where the hour matters. */
 export function formatTime(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return 'Not set'
-  return `${formatDate(value)}, ${LOCAL_TIME.format(date)}`
+  return `${formatDate(value)}, ${inNairobi(date).toISOString().slice(11, 16)}`
 }
 
 export function money(amount: number | null | undefined, currency = 'KES'): string {
   if (amount == null) return 'Not set'
-  const value = (Number.isInteger(amount) ? WHOLE : CENTS).format(Math.abs(amount))
+  const [whole, cents] = Math.abs(amount).toFixed(Number.isInteger(amount) ? 0 : 2).split('.')
+  const value = whole!.replace(/\B(?=(\d{3})+$)/g, ',') + (cents ? '.' + cents : '')
   return `${amount < 0 ? '\u2212' : ''}${currency}\u00a0${value}`
 }
 

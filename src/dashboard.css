@@ -257,8 +257,8 @@
 }
 .dash [data-insurer='acacia'] {
   --cover: linear-gradient(95deg, #092d29f5, #0a302cc9 42%, #092d29b8 65%, #08221e14 95%),
-    url('./assets/maasai-mara.webp') center 55% / cover;
-  --cover-small: linear-gradient(90deg, #092d29ef, #092d29b8), url('./assets/maasai-mara-small.webp') center 55% / cover;
+    url('./assets/maasai-mara.avif') center 55% / cover #0a302c;
+  --cover-small: linear-gradient(90deg, #092d29ef, #092d29b8), url('./assets/maasai-mara-small.avif') center 55% / cover #0a302c;
   --accent: var(--honey);
   --accent-hover: #ffca79;
   --accent-ink: #112d25;
@@ -267,8 +267,8 @@
 }
 .dash [data-insurer='baobab'] {
   --cover: linear-gradient(95deg, #3b160cf7, #431a0fe0 45%, #4a1d11b8 65%, #4a1d1126 95%),
-    url('./assets/baobab-tarangire.webp') center 45% / cover;
-  --cover-small: linear-gradient(90deg, #3b160cf2, #4a1d11b8), url('./assets/baobab-tarangire-small.webp') center 45% / cover;
+    url('./assets/baobab-tarangire.avif') center 45% / cover #431a0f;
+  --cover-small: linear-gradient(90deg, #3b160cf2, #4a1d11b8), url('./assets/baobab-tarangire-small.avif') center 45% / cover #431a0f;
   --accent: #eb9a72;
   --accent-hover: #f6b494;
   --accent-ink: #33120a;

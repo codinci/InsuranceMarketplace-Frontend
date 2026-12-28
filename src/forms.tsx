@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type InputHTMLAttributes, type ReactNode } from 'react'
 import { CircleAlert } from 'lucide-react'
 import type { Sex } from './dashboard-data'
 
@@ -29,13 +29,20 @@ export function Field({
   hint,
   error,
   onValue,
+  autoFocus,
   ...input
 }: { label: string; onValue: (value: string) => void } & Notes & Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'>) {
   const id = useId()
+  const box = useRef<HTMLInputElement>(null)
+  // Browsers honour the autofocus attribute only while a page loads, and this field may be added later.
+  useLayoutEffect(() => {
+    if (autoFocus) box.current?.focus()
+  }, [])
   return (
     <div className="dash-field">
       <label htmlFor={id}>{label}</label>
       <input
+        ref={box}
         id={id}
         aria-required="true"
         aria-invalid={error ? true : undefined}

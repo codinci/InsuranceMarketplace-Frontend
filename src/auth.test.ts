@@ -417,3 +417,72 @@ describe('authenticated dashboard requests', () => {
     expect((await result).status).toBe(200)
   })
 })
+
+describe('early reads', () => {
+  const POLICIES = '/api/v1/policies?page=0&size=100'
+  const token = (roles: string[], n = 1) => `head.${btoa(JSON.stringify({ sub: USER.id, roles, n })).replace(/=+$/, '')}.sign`
+  const accept = (roles: string[], n = 1) =>
+    json(200, { accessToken: token(roles, n), tokenType: 'Bearer', expiresIn: 900, refreshToken: `refresh-${n}` })
+  const reads = () => fetchMock.mock.calls.filter(([url]) => url === POLICIES)
+
+  beforeEach(() => auth.readEarly(() => [POLICIES]))
+
+  it('sends them beside the account request, and answers one read with each', async () => {
+    const me = deferred()
+    replies['/login'] = [accept(['CUSTOMER'])]
+    replies['/me'] = [me.promise]
+    replies[POLICIES] = [json(200, { n: 1 }), json(200, { n: 2 })]
+    const signedIn = auth.login(USER.email, PASSWORD)
+    await vi.waitFor(() => expect(reads()).toHaveLength(1))
+    expect((reads()[0][1].headers as Headers).get('Authorization')).toBe(`Bearer ${token(['CUSTOMER'])}`)
+    // Nobody is signed in yet, so nothing can be read.
+    await expect(auth.authFetch(POLICIES)).rejects.toThrow('sign in again')
+
+    me.resolve(json(200, USER))
+    await signedIn
+    await expect((await auth.authFetch(POLICIES)).json()).resolves.toEqual({ n: 1 })
+    expect(reads()).toHaveLength(1)
+    await expect((await auth.authFetch(POLICIES)).json()).resolves.toEqual({ n: 2 })
+    expect(reads()).toHaveLength(2)
+  })
+
+  it.each([['staff', () => accept(['ADJUSTER'])], ['a token it cannot read', () => tokens(1)]])(
+    'sends none for %s',
+    async (_who, reply) => {
+      replies['/login'] = [reply()]
+      await auth.login(USER.email, PASSWORD)
+      expect(reads()).toHaveLength(0)
+    },
+  )
+
+  it('never shows one customer what was read for another', async () => {
+    replies['/login'] = [accept(['CUSTOMER'], 1), accept(['CUSTOMER'], 2)]
+    replies['/me'] = [json(503, {})]
+    replies[POLICIES] = [json(200, { of: 'first' }), json(200, { of: 'second' })]
+    await expect(auth.login(USER.email, PASSWORD)).rejects.toThrow('unavailable')
+    await auth.login('other@example.com', PASSWORD)
+    await expect((await auth.authFetch(POLICIES)).json()).resolves.toEqual({ of: 'second' })
+  })
+
+  it.each([
+    ['after a change', () => auth.authFetch('/api/v1/quotes', { method: 'POST' })],
+    ['once it is old', () => vi.advanceTimersByTimeAsync(11_000)],
+  ])('reads again %s', async (_when, meanwhile) => {
+    replies['/login'] = [accept(['CUSTOMER'])]
+    replies['/api/v1/quotes'] = [json(200, {})]
+    replies[POLICIES] = [json(200, { n: 1 }), json(200, { n: 2 })]
+    await auth.login(USER.email, PASSWORD)
+    await meanwhile()
+    await expect((await auth.authFetch(POLICIES)).json()).resolves.toEqual({ n: 2 })
+  })
+
+  it('ends the session when an early read says it is over, and passes on a lost one', async () => {
+    replies['/login'] = [accept(['CUSTOMER'], 1), accept(['CUSTOMER'], 2)]
+    replies[POLICIES] = [new Error('offline'), json(401, {})]
+    await auth.login(USER.email, PASSWORD)
+    await expect(auth.authFetch(POLICIES)).rejects.toThrow('offline')
+    await auth.login(USER.email, PASSWORD)
+    expect((await auth.authFetch(POLICIES)).status).toBe(401)
+    await expect(auth.authFetch(POLICIES)).rejects.toThrow('sign in again')
+  })
+})
