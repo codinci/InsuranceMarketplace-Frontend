@@ -395,6 +395,15 @@ describe('leaving while records load', () => {
   }
   const soon = () => new Promise((resolve) => setTimeout(resolve, 5))
 
+  it('does not start a request for a page that has already been left', async () => {
+    const { fetcher } = slow(claims)
+    const api = createApi(fetcher)
+    const controller = new AbortController()
+    controller.abort()
+    await expect(api.claims(controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
   it('ends the request and asks for no further page', async () => {
     const { fetcher, waiting } = slow(claims)
     const api = createApi(fetcher)
@@ -404,9 +413,9 @@ describe('leaving while records load', () => {
     await soon()
     expect(waiting).toHaveLength(2)
     page.abort()
-    await soon()
-    expect(waiting[1]!.signal!.aborted).toBe(true)
+    // Cancellation passes through both the list and page caches on separate event-loop turns.
     expect(await read).toBeInstanceOf(Error)
+    expect(waiting[1]!.signal!.aborted).toBe(true)
     expect(fetcher).toHaveBeenCalledTimes(2)
     // Coming back goes on from the page that had arrived.
     void api.claims().catch(() => {})

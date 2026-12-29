@@ -371,6 +371,7 @@ export function createApi(fetcher: Fetcher) {
     })
 
   function cached<T>(key: string, load: (signal?: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
+    if (signal?.aborted) return Promise.reject(signal.reason)
     const entry = cache.get(key) ?? begin(key, load, signal && new AbortController())
     if (!signal) entry.stop = undefined
     else if (entry.stop) {
