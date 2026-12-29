@@ -379,21 +379,19 @@ export function App() {
 
 /** Takes over the sign-in form that the build put in the page, or draws the app where there is none. */
 export function start(root: HTMLElement) {
-  const page = document.documentElement
-  if (page.classList.contains('elsewhere') || canRestore()) root.replaceChildren()
+  if (document.documentElement.classList.contains('elsewhere') || canRestore()) root.replaceChildren()
   if (root.firstElementChild) hydrateRoot(root, <App />)
   else createRoot(root).render(<App />)
-  page.classList.remove('elsewhere')
-  const early = window.earlySubmit
-  if (!early) return
-  window.removeEventListener('submit', early)
-  if (early.form?.isConnected) early.form.requestSubmit()
+  // Last, so the page can still say that the app did not start if drawing it fails.
+  const early = window.startup?.()
+  delete window.startup
+  if (early?.isConnected) early.requestSubmit()
 }
 
 declare global {
   interface Window {
-    /** Set by index.html. Holds a form that was sent before the app was ready. */
-    earlySubmit?: ((event: SubmitEvent) => void) & { form?: HTMLFormElement }
+    /** Set by index.html. Ends its watch over the start, and returns a form that was sent before the app was ready. */
+    startup?: () => HTMLFormElement | undefined
   }
 }
 

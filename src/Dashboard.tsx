@@ -123,7 +123,7 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
             <Bell size={20} aria-hidden="true" />
             <span className="dash-user-name">Inbox</span>
           </a>
-          <a href={link('account')} aria-label="Your account" aria-current={route.section === 'account' ? 'page' : undefined}>
+          <a href={link('account')} aria-label={`Your account, ${user.firstName}`} aria-current={route.section === 'account' ? 'page' : undefined}>
             <UserRound size={20} aria-hidden="true" />
             <span className="dash-user-name">{user.firstName}</span>
           </a>

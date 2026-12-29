@@ -4,7 +4,7 @@ A responsive React and TypeScript client for [Insurance Marketplace](https://git
 
 ## Local development
 
-Use Node 22 and npm. Start the backend following its README, using port 18081 for the gateway. In this folder run:
+Use Node 22 and npm. [.nvmrc](.nvmrc) holds the exact version that CI uses. Start the backend following its README, using port 18081 for the gateway. In this folder run:
 
 ```sh
 npm ci
@@ -60,6 +60,8 @@ Answers in unfinished forms, payment keys and personal details stay in memory. S
 
 The sign-in page is drawn while the app is built, and its styles are part of `index.html`. A phone shows it as soon as that one file arrives. The app then takes over the same page. If someone presses **Sign in** before that, the app sends the form once it is ready. The build fails if the page cannot be drawn.
 
+A small script in `index.html` watches the start, because nothing in the app can report that the app is missing. After eight seconds it says that Miale is slow. If the code does not arrive or stops with an error, it says so and offers **Try again**, which reloads the same address. A reset link and a signed-in customer's page both survive that. Someone who opened a reset link or is signed in sees "Opening Miale…" meanwhile, and never the sign-in form. The page forbids the browser to submit a form by itself, so a password cannot leave it without the app, and without JavaScript there is no form at all.
+
 - **Preact stands in for React.** `package.json` points `react` and `react-dom` at Preact's compatible version. Write components as for React 18, and import from `react` as usual. The features new in React 19 are not there.
 - **The first reads start early.** Once a customer's password is accepted or a reloaded page has its session back, the app asks for the records of their first page together with their name. An early answer is used once, within ten seconds, and is dropped as soon as anything changes. [first-reads.ts](src/first-reads.ts) lists the addresses. A test fails if one of them no longer matches what the page reads.
 - **Pages load when they are about to be opened.** Pointing at, touching or focusing a link fetches the code behind it.
@@ -70,6 +72,12 @@ The [benchmark](benchmark/README.md) compares two builds on a simulated phone, a
 
 - `npm test` runs the Vitest suites, including session handling, password recovery, the inbox, claims, policy servicing, the staff workspace and the whole purchase journey against a fake gateway.
 - `npm run build` checks TypeScript and builds the static app in `dist/`.
+- `npm run test:browser` runs the browser tests in [e2e](e2e) against the build in `dist/`, so build first. Run `npx playwright install chromium firefox` once before. They cover a start that fails or is slow, sign-in, a policy, a partial payment list, a declined premium, a claim decision and sign-out. They also run axe-core over the main pages at 1280 and 320 pixels. That finds some accessibility problems, and does not replace a pass with a keyboard and a screen reader.
+- `npm run check` runs all of these in turn.
 - For a live check, follow the steps under [Buying cover](#buying-cover) with a running backend. Also register, sign out, try a wrong password, then sign in with the correct one and confirm the account name. Reload the page and check that the same page opens. Sign out in one of two tabs and check that the other returns to sign-in.
+
+The browser tests need no backend. Each one has its own [fictional gateway](e2e/gateway.ts), and fails if the page asks for another site, sends a request that no fixture answers or puts a secret in an address.
+
+[CI](.github/workflows/ci.yml) runs the same steps from the lockfile on every pull request and on `main`. When a browser test fails it keeps a picture with the form fields emptied, and the list of requests without their contents, for seven days.
 
 See the [visual identity](BRAND.md) and [API contracts](https://github.com/codinci/InsuranceMarketplace/tree/main/docs/openapi).

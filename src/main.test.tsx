@@ -153,7 +153,7 @@ describe('password recovery from sign-in', () => {
 
 describe('a reset link in a tab that is signed in', () => {
   it.each([
-    ['customer', CUSTOMER, 'Your account'],
+    ['customer', CUSTOMER, 'Your account, Amina'],
     ['staff', ADJUSTER, 'Miale staff, claims queue'],
   ])('comes before the %s workspace, and leaving it unused keeps the session', async (_who, user, landmark) => {
     account.user = user
@@ -219,9 +219,9 @@ describe('signed-in navigation', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'View claims' }))
     await heading('Claims')
     await waitFor(() => expect(callsTo('/api/v1/claims?')).toHaveLength(2))
-    await userEvent.click(screen.getByRole('link', { name: 'Your account' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Your account, Amina' }))
     await heading('Account')
-    expect(screen.getByRole('link', { name: 'Your account' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Your account, Amina' }).getAttribute('aria-current')).toBe('page')
     expect(screen.getByRole('link', { name: 'Inbox' }).getAttribute('aria-current')).toBeNull()
   })
 
@@ -318,7 +318,7 @@ describe('the sign-in page drawn by the build', () => {
   afterEach(async () => {
     await act(() => createRoot(root).unmount())
     root.remove()
-    delete window.earlySubmit
+    delete window.startup
     document.documentElement.className = ''
   })
 
@@ -341,10 +341,21 @@ describe('the sign-in page drawn by the build', () => {
     expect(form.method).toBe('post')
     screen.getByLabelText<HTMLInputElement>('Email address').value = CUSTOMER.email
     screen.getByLabelText<HTMLInputElement>('Password').value = PASSWORD
-    window.earlySubmit = Object.assign((event: Event) => event.preventDefault(), { form })
+    window.startup = () => form
     await act(() => start(root))
     expect(await screen.findByRole('link', { name: 'Inbox' })).toBeTruthy()
     expect(callsTo('/api/v1/auth/session')).toHaveLength(1)
+    expect(window.startup).toBeUndefined()
+  })
+
+  it('leaves the page to report a start that fails', async () => {
+    window.startup = vi.fn(() => undefined)
+    const broken = vi.spyOn(root, 'firstElementChild', 'get').mockImplementation(() => {
+      throw new Error('broken')
+    })
+    expect(() => start(root)).toThrow('broken')
+    expect(window.startup).not.toHaveBeenCalled()
+    broken.mockRestore()
   })
 
   it('gives way to a session that is being reopened', async () => {
@@ -361,6 +372,5 @@ describe('the sign-in page drawn by the build', () => {
     await act(() => start(root))
     await heading('Choose a new password')
     expect(screen.queryByLabelText('Email address')).toBeNull()
-    expect(document.documentElement.className).toBe('')
   })
 })

@@ -149,7 +149,7 @@ export function PlanList(props: {
                     Compare
                   </label>
                 )}
-                <a className="dash-link" href={link('plans', plan.id)} aria-label={`See what ${plan.name} covers`}>
+                <a className="dash-link" href={link('plans', plan.id)} aria-label={`See cover of ${plan.name}`}>
                   See cover
                 </a>
               </div>

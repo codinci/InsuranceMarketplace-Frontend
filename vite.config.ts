@@ -69,6 +69,8 @@ export default defineConfig({
     },
   },
   test: {
+    // The browser tests in e2e/ belong to Playwright.
+    include: ['src/**/*.test.{ts,tsx}'],
     // The module builds, so the test tools share one copy of Preact with the app.
     alias: [
       { find: '@testing-library/react', replacement: '@testing-library/react/dist/@testing-library/react.esm.js' },
