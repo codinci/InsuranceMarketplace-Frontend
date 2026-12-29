@@ -16,19 +16,87 @@
     />
     <link rel="preload" as="image" fetchpriority="high" href="/src/assets/maasai-mara-small.avif" media="(max-width: 800px)" />
     <link rel="preload" as="image" fetchpriority="high" href="/src/assets/maasai-mara.avif" media="(min-width: 800.1px)" />
+    <!-- Details leave this page only in requests that the app makes, never by the browser submitting a form itself. -->
+    <meta http-equiv="Content-Security-Policy" content="form-action 'none'" />
+    <noscript>
+      <style>
+        #root {
+          display: none;
+        }
+      </style>
+    </noscript>
     <script>
-      // The build draws the sign-in form into this page. Until the app takes it over, keep an early press for the
-      // app to send, and do not show the form to someone who opened a password reset link or is signed in (auth.ts).
-      let mark
-      try { mark = localStorage.getItem('miale.session') } catch {}
-      if (/^#\/reset-password/.test(location.hash) || (mark && mark !== 'ending')) document.documentElement.className = 'elsewhere'
-      addEventListener('submit', (window.earlySubmit = (event) => {
-        event.preventDefault()
-        window.earlySubmit.form = event.target
-      }))
+      // The build draws the sign-in form into this page. Until the app takes it over, this keeps an early press for the
+      // app to send, and does not show the form to someone who opened a password reset link or is signed in (auth.ts).
+      // It also says so when the app is slow or cannot start, because nothing in the app can.
+      {
+        let mark
+        try { mark = localStorage.getItem('miale.session') } catch {}
+        const page = document.documentElement
+        if (/^#\/reset-password/.test(location.hash) || (mark && mark !== 'ending')) {
+          page.className = 'elsewhere'
+          document.title = 'Opening | Miale'
+        }
+
+        const part = (id) => document.getElementById(id)
+        let early
+        let failed = false
+        const tell = () => {
+          // The code can fail before the rest of this document is here.
+          if (!part('startup')) return addEventListener('DOMContentLoaded', tell, { once: true })
+          part('opening').hidden = true
+          part('startup-title').textContent = failed ? 'Miale did not load' : 'Miale is taking longer than usual'
+          part('startup-text').textContent = failed
+            ? (early ? 'Your details were not sent. ' : '') + 'Check your connection, then try again.'
+            : early
+              ? 'Your details will be sent once, as soon as it is ready. Trying again clears them.'
+              : 'You can keep waiting, or check your connection and try again.'
+          part('startup').hidden = false
+        }
+        const onSubmit = (event) => {
+          event.preventDefault()
+          early = event.target
+          if (part('startup').hidden) return
+          tell()
+          part('startup-title').focus()
+        }
+        // The app's own code did not arrive, or stopped with an error. A missing picture is no reason to alarm anyone.
+        const onError = ({ target }) => {
+          if (target !== window && target.type !== 'module') return
+          failed = true
+          tell()
+        }
+        const timer = setTimeout(tell, 8000)
+        addEventListener('submit', onSubmit)
+        addEventListener('error', onError, true)
+        // The app calls this when it is on screen, and sends the form that this returns.
+        window.startup = () => {
+          clearTimeout(timer)
+          removeEventListener('submit', onSubmit)
+          removeEventListener('error', onError, true)
+          removeEventListener('DOMContentLoaded', tell)
+          page.classList.remove('elsewhere')
+          part('opening').remove()
+          part('startup').remove()
+          return early
+        }
+      }
     </script>
   </head>
   <body style="margin: 0">
+    <noscript>
+      <main class="page-failed">
+        <h1>Miale needs JavaScript</h1>
+        <p>Turn on JavaScript in your browser’s settings, then reload this page.</p>
+      </main>
+    </noscript>
+    <p id="opening" class="opening" role="status">Opening Miale…</p>
+    <div id="startup" role="alert" hidden>
+      <h2 id="startup-title" tabindex="-1"></h2>
+      <p id="startup-text"></p>
+      <!-- The address stays as it is, so a reset link and the page of a signed-in customer survive this. -->
+      <button type="button" class="primary" onclick="location.reload()">Try again</button>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

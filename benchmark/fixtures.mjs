@@ -5,7 +5,7 @@ const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const page = (content) => ({ content, page: 0, size: 100, totalElements: content.length, totalPages: content.length ? 1 : 0 })
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
 
-const INSURERS = [
+export const INSURERS = [
   { id: uuid(1), code: 'ACACIA', name: 'Acacia Assurance (fictional)' },
   { id: uuid(2), code: 'BAOBAB', name: 'Baobab Cover (fictional)' },
 ]
@@ -18,7 +18,7 @@ const plan = (id, insurerCode, code, name) => ({
     { code: 'MATERNITY', mandatory: false, options: ['MAT-60K'] },
   ],
 })
-const PLANS = {
+export const PLANS = {
   ACACIA: [plan(11, 'ACACIA', 'STANDARD', 'Acacia Standard'), plan(12, 'ACACIA', 'PREMIER', 'Acacia Premier')],
   BAOBAB: [plan(13, 'BAOBAB', 'FAMILY', 'Baobab Family'), plan(14, 'BAOBAB', 'LITE', 'Baobab Lite')],
 }
@@ -90,10 +90,12 @@ function customer(n, name, insurerCode, planCode, planId, other) {
   return { user, policies, details, claims, payments, main: id(1) }
 }
 
-export const CUSTOMERS = {
+/** New records each time, dated from today. The demo gives every visitor their own. */
+export const createCustomers = () => ({
   acacia: customer(1, 'acacia', 'ACACIA', 'STANDARD', 11, ['BAOBAB', 'LITE']),
   baobab: customer(2, 'baobab', 'BAOBAB', 'FAMILY', 13, ['ACACIA', 'PREMIER']),
-}
+})
+export const CUSTOMERS = createCustomers()
 
 /** Answers like the gateway: [status, body]. */
 export function answer(method, url, headers, body) {

@@ -1,0 +1,143 @@
+/* Colours, type and layout follow BRAND.md. */
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next Variable';
+  font-weight: 400 700;
+  src: url('/demo/font.woff2') format('woff2');
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font: 17px/1.5 'Atkinson Hyperlegible Next Variable', Arial, system-ui, sans-serif;
+  color: #192e29;
+  background: #fff;
+}
+header {
+  background: #123f35;
+}
+header div,
+main {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 14px 24px;
+}
+header a,
+header span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+}
+header img {
+  padding: 4px;
+  border-radius: 4px;
+  background: #fff;
+}
+main {
+  padding-block: 32px 64px;
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  color: #123f35;
+  line-height: 1.2;
+}
+h1 {
+  font-size: 34px;
+}
+h2 {
+  margin-top: 40px;
+  padding-bottom: 9px;
+  border-bottom: 2px solid #123f35;
+  font-size: 20px;
+}
+h3 {
+  font-size: 19px;
+}
+p {
+  max-width: 62ch;
+  margin: 8px 0 0;
+}
+ol,
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tour li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 40px;
+  align-items: center;
+  padding: 22px 0;
+  border-bottom: 1px solid #d3dad6;
+}
+.tour small {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 15px;
+  color: #55645d;
+}
+button {
+  min-width: 190px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid #123f35;
+  border-radius: 4px;
+  background: #123f35;
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+button:hover {
+  background: #19634f;
+}
+.plain {
+  background: #fff;
+  color: #123f35;
+}
+.plain:hover {
+  background: #f2f5f3;
+}
+:focus-visible {
+  outline: 3px solid #19634f;
+  outline-offset: 3px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+dl {
+  margin: 0;
+}
+dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid #d3dad6;
+}
+dd {
+  margin: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .tour li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  button {
+    width: 100%;
+  }
+  form {
+    width: 100%;
+  }
+}

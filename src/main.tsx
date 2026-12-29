@@ -19,11 +19,16 @@ const Dashboard = page(() => import('./Dashboard').then((m) => m.default))
 readEarly(firstReads)
 const StaffDashboard = page(() => import('./staff-dashboard').then((m) => m.default))
 
-const Opening = () => (
-  <p className="opening" role="status">
-    Opening your account…
-  </p>
-)
+function Opening() {
+  useEffect(() => {
+    document.title = 'Opening your account | Miale'
+  }, [])
+  return (
+    <p className="opening" role="status">
+      Opening your account…
+    </p>
+  )
+}
 
 export function App() {
   const [join, setJoin] = useState(false)
@@ -65,21 +70,15 @@ export function App() {
       .catch((err: Error) => warn(err.message))
       .finally(() => setOpening(false))
   }, [])
+  // A reset link comes before a session that is open in this tab.
+  const workspace =
+    resetting || !user ? undefined : user.roles.includes('CUSTOMER') ? 'customer' : isStaff(user) ? 'staff' : undefined
   useEffect(() => {
-    document.title =
-      (recovering
-        ? 'Reset password'
-        : user?.roles.includes('CUSTOMER')
-          ? 'Dashboard'
-          : user && isStaff(user)
-            ? 'Staff workspace'
-            : user
-              ? 'Account'
-              : opening
-                ? 'Opening your account'
-                : join
-                  ? 'Create account'
-                  : 'Sign in') + ' | Miale'
+    // The workspaces name their own pages.
+    if (!workspace) {
+      const title = recovering ? 'Reset password' : user ? 'Account' : opening ? 'Opening your account' : join ? 'Create account' : 'Sign in'
+      document.title = `${title} | Miale`
+    }
     // Someone may already be typing in the form that came with the page.
     const typing = !arrived.current && document.activeElement?.closest('form')
     arrived.current = true
@@ -135,8 +134,7 @@ export function App() {
       wait(false)
     }
   }
-  // A reset link comes before a session that is open in this tab.
-  if (!resetting && user?.roles.includes('CUSTOMER')) {
+  if (user && workspace === 'customer') {
     return (
       <PageBoundary place="customer">
         <Suspense fallback={<Opening />}>
@@ -145,7 +143,7 @@ export function App() {
       </PageBoundary>
     )
   }
-  if (!resetting && user && isStaff(user)) {
+  if (user && workspace === 'staff') {
     return (
       <PageBoundary place="staff">
         <Suspense fallback={<Opening />}>
@@ -379,21 +377,19 @@ export function App() {
 
 /** Takes over the sign-in form that the build put in the page, or draws the app where there is none. */
 export function start(root: HTMLElement) {
-  const page = document.documentElement
-  if (page.classList.contains('elsewhere') || canRestore()) root.replaceChildren()
+  if (document.documentElement.classList.contains('elsewhere') || canRestore()) root.replaceChildren()
   if (root.firstElementChild) hydrateRoot(root, <App />)
   else createRoot(root).render(<App />)
-  page.classList.remove('elsewhere')
-  const early = window.earlySubmit
-  if (!early) return
-  window.removeEventListener('submit', early)
-  if (early.form?.isConnected) early.form.requestSubmit()
+  // Last, so the page can still say that the app did not start if drawing it fails.
+  const early = window.startup?.()
+  delete window.startup
+  if (early?.isConnected) early.requestSubmit()
 }
 
 declare global {
   interface Window {
-    /** Set by index.html. Holds a form that was sent before the app was ready. */
-    earlySubmit?: ((event: SubmitEvent) => void) & { form?: HTMLFormElement }
+    /** Set by index.html. Ends its watch over the start, and returns a form that was sent before the app was ready. */
+    startup?: () => HTMLFormElement | undefined
   }
 }
 

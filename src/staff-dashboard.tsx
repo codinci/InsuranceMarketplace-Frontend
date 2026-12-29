@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Building2, FileHeart, LayoutGrid, LogOut, UsersRound, Wallet } from 'lucide-react'
 import { authFetch, type User } from './auth'
 import { Brand } from './brand'
@@ -9,6 +9,7 @@ import { createStaffApi, isAdmin, isPlatformAdmin, parseStaffRoute, sectionsFor,
 import { useLive } from './staff-parts'
 import { AdminPlansPage, ImportPlanPage } from './staff-plans'
 import { PayoutPage, RecoveryPage, type Attempts } from './staff-recovery'
+import { showWhole, SkipLink, staffTitle, useHash, useTitle } from './workspace'
 import './dashboard.css'
 import './staff.css'
 
@@ -20,11 +21,6 @@ const NAV: Record<StaffSection, { text: string; Icon: typeof Wallet }> = {
   recovery: { text: 'Recovery', Icon: Wallet },
 }
 
-function onHashChange(notify: () => void) {
-  window.addEventListener('hashchange', notify)
-  return () => window.removeEventListener('hashchange', notify)
-}
-
 /** The staff workspace. Everything it knows lives in this component, so signing out forgets it. */
 export default function StaffDashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [api] = useState(() => createStaffApi(authFetch))
@@ -32,8 +28,9 @@ export default function StaffDashboard({ user, onLogout }: { user: User; onLogou
   const [queue, setQueue] = useState<QueueView>({ status: '', page: 0 })
   const insurers = useLive('insurers', api.insurers)
   const main = useRef<HTMLElement>(null)
-  const hash = useSyncExternalStore(onHashChange, () => window.location.hash, () => '')
+  const hash = useHash()
   const route = parseStaffRoute(hash, user)
+  useTitle(staffTitle(route), hash)
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -76,6 +73,7 @@ export default function StaffDashboard({ user, onLogout }: { user: User; onLogou
 
   return (
     <div className="dash staff">
+      <SkipLink hash={hash} main={main} />
       <header className="dash-top">
         <a className="dash-brand" href={staffLink('claims')} aria-label="Miale staff, claims queue">
           <Brand />
@@ -106,7 +104,7 @@ export default function StaffDashboard({ user, onLogout }: { user: User; onLogou
           </button>
         </div>
       </header>
-      <main className="dash-main" ref={main}>
+      <main className="dash-main" ref={main} onFocus={showWhole}>
         {page()}
       </main>
     </div>

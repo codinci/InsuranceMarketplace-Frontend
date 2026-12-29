@@ -66,6 +66,24 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* In view only while it has the focus, over the start of the top bar. */
+.dash .dash-skip {
+  --focus: var(--honey);
+  position: absolute;
+  z-index: 3;
+  margin: 8px;
+  padding: 10px 18px;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--pine);
+  font-weight: 650;
+}
+.dash-skip:not(:focus) {
+  clip-path: inset(50%);
+}
+.dash .dash-main:focus-visible {
+  outline: none;
+}
 
 /* Top bar */
 .dash .dash-top {
@@ -144,6 +162,10 @@
 }
 .dash-user button:hover {
   color: #fff;
+}
+/* Keeps what the Tab key reaches clear of the bars at the bottom of the screen. */
+:root:has(.dash-chosen) {
+  scroll-padding-bottom: 90px;
 }
 /* Page frame */
 .dash .dash-main {
@@ -1237,6 +1259,12 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
     column-gap: 48px;
     align-items: start;
+  }
+  :root:has(.dash-top) {
+    scroll-padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+  :root:has(.dash-chosen) {
+    scroll-padding-bottom: calc(170px + env(safe-area-inset-bottom));
   }
   /* The main sections move to a bar within reach of a thumb. */
   .dash-top nav {
