@@ -57,33 +57,35 @@ for (const visit of VISITS) {
 }
 
 /** Holds the entry until `release`, like a connection that hardly moves. */
-async function hold(page: Page) {
+async function hold(page: Page, fakeClock = true) {
   let release = () => {}
   const released = new Promise<void>((done) => (release = done))
   await page.route(ENTRY, async (route) => {
     await released
     await route.fallback()
   })
-  await page.clock.install()
+  if (fakeClock) await page.clock.install()
   return release
 }
 
 test('a slow start sends one early sign-in exactly once', async ({ page, gateway }) => {
-  // It draws nothing while the entry is on its way, so there is no form to press yet. See the README, Not checked yet.
-  test.fixme(isWebKit(page), 'WebKit holds back the first paint until the app has arrived')
-  const release = await hold(page)
+  // Let WebKit paint and handle early input on its own clock.
+  const realTime = isWebKit(page)
+  const release = await hold(page, !realTime)
   await page.goto('/', { waitUntil: 'commit' })
   await fillSignIn(page)
   const button = page.getByRole('button', { name: 'Sign in' })
-  await button.click()
-  await button.click()
   await expect(notice(page)).toBeHidden()
+  const submit = () => realTime ? page.getByLabel('Password', { exact: true }).press('Enter') : button.click()
+  await submit()
+  await submit()
+  if (!realTime) await expect(notice(page)).toBeHidden()
 
-  await page.clock.fastForward(8000)
-  await expect(slow(page)).toBeVisible()
+  if (!realTime) await page.clock.fastForward(8000)
+  await expect(slow(page)).toBeVisible({ timeout: 12000 })
   await expect(notice(page)).toContainText('Your details will be sent once, as soon as it is ready.')
   // Pressing again only points at the notice.
-  await button.click()
+  await submit()
   await expect(slow(page)).toBeFocused()
   expect(gateway.calls).toEqual([])
 
