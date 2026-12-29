@@ -33,20 +33,27 @@ const PREMIUM: Payment = {
 }
 const REFUND: Payment = { ...PREMIUM, id: 'y2', referenceType: 'REFUND', amount: 500 }
 
+const noNames = async () => ({ insurers: [], plans: [] })
+
 describe('payment detail', () => {
   const show = (payment: object, { partial = false, status = 'ACTIVE', unresolved = false } = {}) =>
     render(
       <PaymentDetailPage
         paymentId="y1"
-        api={{ paymentsFor: async () => ({ items: [PREMIUM, REFUND], partial }), paymentNow: async () => payment as Payment, unresolved: new Map(unresolved ? [['y1', { key: 'k', decline: false, from: 'PENDING' }]] : []) }}
-        policies={ready([{ ...POLICY, status, annualPremium: 12000, currency: 'KES' }])}
-        claims={ready([] as Claim[])}
+        api={{
+          paymentsFor: async () => ({ items: [PREMIUM, REFUND], partial }),
+          paymentNow: async () => payment as Payment,
+          policy: async () => ({ ...POLICY, status }),
+          claim: () => Promise.reject(new DashboardError(404)),
+          names: noNames,
+          unresolved: new Map(unresolved ? [['y1', { key: 'k', decline: false, from: 'PENDING' }]] : []),
+        }}
       />,
     )
   it('shows the reference and links a premium to its policy and refund', async () => {
     show({ ...PREMIUM, providerRef: 'MOCK-9' })
     expect(await screen.findByText('MOCK-9')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Acacia Standard' }).getAttribute('href')).toBe('#/policies/p1')
+    expect((await screen.findByRole('link', { name: 'Acacia Standard' })).getAttribute('href')).toBe('#/policies/p1')
     expect((await screen.findByRole('link', { name: /Premium refund/ })).getAttribute('href')).toBe('#/payments/y2')
     expect(screen.queryByRole('link', { name: /Pay premium/ })).toBeNull()
     expect(screen.queryByText(/history is incomplete/)).toBeNull()
@@ -72,7 +79,7 @@ describe('payment detail', () => {
 describe('cancelling', () => {
   function setup(policy: PolicyDetail = POLICY, payment: Payment = PREMIUM) {
     const db = { policy }
-    const api = { policyNow: vi.fn(async () => db.policy), paymentNow: vi.fn(async () => payment), forgetCover: vi.fn() }
+    const api = { policyNow: vi.fn(async () => db.policy), paymentNow: vi.fn(async () => payment), forgetCover: vi.fn(), names: noNames }
     // Both presses of a double press come before the answer, as they would over a network.
     const cancel = vi.fn(async () => {
       await new Promise((resolve) => setTimeout(resolve, 30))

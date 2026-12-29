@@ -9,11 +9,10 @@ import {
   phaseOf,
   planName,
   type Api,
-  type Catalogue,
   type Payment,
   type PolicyDetail,
 } from './dashboard-data'
-import { Async, Facts, PageHead, Pill, PolicyCard, SectionHead, type Resource } from './dashboard-parts'
+import { Async, Facts, PageHead, Pill, PolicyCard, SectionHead, useNames, type Resource } from './dashboard-parts'
 import { Check, FormAlert } from './forms'
 import { asError, newKey, payMessage, payStage, SETTLED } from './journey'
 
@@ -25,14 +24,14 @@ export const CHECK_EVERY_MS = 2_000
 
 export function PayPage(props: {
   policyId: string
-  api: Pick<Api, 'policyNow' | 'paymentNow' | 'pay' | 'unresolved' | 'forgetCover'>
-  catalogue?: Catalogue
+  api: Pick<Api, 'policyNow' | 'paymentNow' | 'pay' | 'unresolved' | 'forgetCover' | 'names'>
   day: string
   /** Called on leaving, because the other pages may hold records from before the payment. */
   onChanged: () => void
 }) {
-  const { policyId, api, catalogue, day } = props
+  const { policyId, api, day } = props
   const [snapshot, setSnapshot] = useState<Snapshot>()
+  const catalogue = useNames(api, snapshot ? [snapshot.policy.insurerCode] : [])
   const [failure, setFailure] = useState('')
   const [problem, setProblem] = useState('')
   const [declined, setDeclined] = useState(false)

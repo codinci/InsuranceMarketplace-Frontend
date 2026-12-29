@@ -22,6 +22,8 @@ import {
   type PolicyDetail,
   type PolicySummary,
 } from './dashboard-data'
+import { MOST_PAGES } from './paging'
+import { pageOf } from './test-pages'
 
 const DAY = '2026-06-15'
 const policy = (over: Partial<PolicySummary> = {}): PolicySummary => ({
@@ -36,7 +38,8 @@ const policy = (over: Partial<PolicySummary> = {}): PolicySummary => ({
   currency: 'KES',
   ...over,
 })
-const page = (content: unknown[], totalPages = 1) => ({ content, totalPages })
+const paid = (id: string) => ({ id, status: 'SUCCEEDED', referenceType: 'CLAIM', referenceId: 'c-' + id, amount: 100, currency: 'KES' })
+const plan = (id: string, insurerCode = 'ACACIA') => ({ id, insurerCode, code: 'STANDARD', name: `Plan ${id}`, modules: [] })
 
 /** Answers by path, and records what was asked for. */
 function server(routes: Record<string, unknown>) {
@@ -55,8 +58,8 @@ const OLDER_PAYMENTS = '/api/v1/payments/mine?page=1&size=100'
 describe('client', () => {
   it('reads every page and caches the result until cleared', async () => {
     const fetcher = server({
-      [POLICIES]: page([policy()], 2),
-      '/api/v1/policies?page=1&size=100': page([policy({ id: 'p2' })], 2),
+      [POLICIES]: pageOf([policy()], { size: 1, total: 2 }),
+      '/api/v1/policies?page=1&size=100': pageOf([policy({ id: 'p2' })], { page: 1, size: 1 }),
     })
     const api = createApi(fetcher)
     expect((await api.policies()).map((item) => item.id)).toEqual(['p1', 'p2'])
@@ -71,7 +74,7 @@ describe('client', () => {
     const routes: Record<string, unknown> = { [POLICIES]: 503 }
     const api = createApi(server(routes))
     await expect(api.policies()).rejects.toThrow('unavailable')
-    routes[POLICIES] = page([policy()])
+    routes[POLICIES] = pageOf([policy()])
     await expect(api.policies()).resolves.toHaveLength(1)
   })
 
@@ -89,7 +92,7 @@ describe('client', () => {
   })
 
   it('reads the whole payment history with one request, in the order the server gives', async () => {
-    const fetcher = server({ [PAYMENTS]: page([{ id: 'refund' }, { id: 'payout' }, { id: 'premium' }]) })
+    const fetcher = server({ [PAYMENTS]: pageOf(['refund', 'payout', 'premium'].map(paid)) })
     const result = await createApi(fetcher).payments()
     expect(result.items.map((item) => item.id)).toEqual(['refund', 'payout', 'premium'])
     expect(result.partial).toBe(false)
@@ -98,9 +101,9 @@ describe('client', () => {
 
   it('says when older payments exist, and reads only the next page to show more', async () => {
     const fetcher = server({
-      [PAYMENTS]: page([{ id: 'y3' }, { id: 'y2' }], 2),
+      [PAYMENTS]: pageOf([paid('y3'), paid('y2')], { size: 2, total: 3 }),
       // A payment made in between moved y2 to the next page.
-      [OLDER_PAYMENTS]: page([{ id: 'y2' }, { id: 'y1' }], 2),
+      [OLDER_PAYMENTS]: pageOf([paid('y2'), paid('y1')], { page: 1, size: 2 }),
     })
     const api = createApi(fetcher)
     expect(await api.payments()).toMatchObject({ partial: true, items: [{ id: 'y3' }, { id: 'y2' }] })
@@ -115,11 +118,11 @@ describe('client', () => {
   })
 
   it('treats an empty history as complete and a malformed one as a failure', async () => {
-    await expect(createApi(server({ [PAYMENTS]: page([], 0) })).payments()).resolves.toEqual({ items: [], partial: false })
+    await expect(createApi(server({ [PAYMENTS]: pageOf([]) })).payments()).resolves.toEqual({ items: [], partial: false })
     const routes: Record<string, unknown> = { [PAYMENTS]: [] }
     const api = createApi(server(routes))
     await expect(api.payments()).rejects.toThrow('unavailable')
-    routes[PAYMENTS] = page([{ id: 'y1' }])
+    routes[PAYMENTS] = pageOf([paid('y1')])
     await expect(api.payments()).resolves.toMatchObject({ items: [{ id: 'y1' }] })
   })
 
@@ -139,12 +142,17 @@ describe('client', () => {
     expect(premiumState({ items: [refund], partial: false }, 'p1')).toBe('owed')
   })
 
+  it.each(['EXPIRED', 'SOMETHING_NEW'])('does not ask for a premium that is %s', (status) => {
+    const premium = { id: 'y1', status, referenceType: 'POLICY', referenceId: 'p1' } as Payment
+    expect(premiumState({ items: [premium], partial: false }, 'p1')).toBe('unknown')
+  })
+
   it('reads cover and claims again after a change, and keeps the plans', async () => {
     const fetcher = server({
-      [POLICIES]: page([policy()]),
-      [CLAIMS]: page([]),
-      [PAYMENTS]: page([]),
-      '/api/v1/plans/plan1': { id: 'plan1', modules: [] },
+      [POLICIES]: pageOf([policy()]),
+      [CLAIMS]: pageOf([]),
+      [PAYMENTS]: pageOf([]),
+      '/api/v1/plans/plan1': plan('plan1'),
     })
     const api = createApi(fetcher)
     const load = () => Promise.all([api.policies(), api.claims(), api.payments(), api.plan('plan1')])
@@ -159,7 +167,11 @@ describe('client', () => {
   })
 
   it('forgets the payments alone, every page of them', async () => {
-    const fetcher = server({ [POLICIES]: page([policy()]), [PAYMENTS]: page([{ id: 'y2' }], 2), [OLDER_PAYMENTS]: page([{ id: 'y1' }], 2) })
+    const fetcher = server({
+      [POLICIES]: pageOf([policy()]),
+      [PAYMENTS]: pageOf([paid('y2')], { size: 1, total: 2 }),
+      [OLDER_PAYMENTS]: pageOf([paid('y1')], { page: 1, size: 1 }),
+    })
     const api = createApi(fetcher)
     await Promise.all([api.policies(), api.payments(2)])
     fetcher.mockClear()
@@ -170,11 +182,10 @@ describe('client', () => {
 
   it('reads the plans of every insurer in one list, and still names an insurer that sells none', async () => {
     const insurers = Array.from({ length: 12 }, (_, i) => ({ id: `i${i}`, code: `INS-${i}`, name: `Insurer ${i}` }))
-    const plan = (id: string, insurerCode: string) => ({ id, insurerCode, code: 'STANDARD', name: `Plan ${id}` })
     const fetcher = server({
-      '/api/v1/insurers?page=0&size=100': page(insurers),
-      '/api/v1/plans?page=0&size=100': page([plan('a', 'INS-0'), plan('b', 'INS-1')], 2),
-      '/api/v1/plans?page=1&size=100': page([plan('c', 'INS-1')], 2),
+      '/api/v1/insurers?page=0&size=100': pageOf(insurers),
+      '/api/v1/plans?page=0&size=100': pageOf([plan('a', 'INS-0'), plan('b', 'INS-1')], { size: 2, total: 3 }),
+      '/api/v1/plans?page=1&size=100': pageOf([plan('c', 'INS-1')], { page: 1, size: 2 }),
     })
     const catalogue = await createApi(fetcher).catalogue()
     expect(catalogue.plans.map((entry) => entry.id)).toEqual(['a', 'b', 'c'])
@@ -184,16 +195,52 @@ describe('client', () => {
     expect(insurerName('INS-11', catalogue)).toBe('Insurer 11')
   })
 
+  describe('names for policies', () => {
+    const INSURERS = '/api/v1/insurers?page=0&size=100'
+    const of = (code: string) => `/api/v1/insurers/${code}/plans?page=0&size=100`
+    const insurer = (code: string) => ({ id: code, code, name: `Insurer ${code}` })
+    const every = '/api/v1/plans?page=0&size=100'
+
+    it('come from the lists of their own insurers, each read once', async () => {
+      const fetcher = server({ [INSURERS]: pageOf([insurer('A')]), [of('A')]: pageOf([plan('a', 'A')]), [of('GONE')]: 404 })
+      const api = createApi(fetcher)
+      const names = await api.names(['GONE', 'A', 'A'])
+      expect(planName({ insurerCode: 'A', planCode: 'STANDARD' }, names)).toBe('Plan a')
+      expect(planName({ insurerCode: 'GONE', planCode: 'LITE' }, names)).toBe('Gone Lite')
+      await api.names(['A', 'GONE'])
+      await api.names(['A'])
+      // The insurer that is gone is not in the last one. The others were here already.
+      expect(fetcher.mock.calls.map(([path]) => path).sort()).toEqual([of('A'), of('GONE'), INSURERS].sort())
+    })
+
+    it('come from the whole list when it is here already, or when there are many insurers', async () => {
+      const codes = ['A', 'B', 'C', 'D', 'E']
+      const fetcher = server({ [INSURERS]: pageOf(codes.map(insurer)), [every]: pageOf(codes.map((code) => plan(code, code))) })
+      const api = createApi(fetcher)
+      expect((await api.names(codes)).plans).toHaveLength(5)
+      expect((await api.names(['A'])).plans).toHaveLength(5)
+      expect(fetcher).toHaveBeenCalledTimes(2)
+    })
+
+    it('are tried again after a failure', async () => {
+      const routes: Record<string, unknown> = { [INSURERS]: pageOf([insurer('A')]), [of('A')]: 503 }
+      const api = createApi(server(routes))
+      await expect(api.names(['A'])).rejects.toThrow('unavailable')
+      routes[of('A')] = pageOf([plan('a', 'A')])
+      await expect(api.names(['A'])).resolves.toMatchObject({ plans: [{ id: 'a' }] })
+    })
+  })
+
   it('reports a catalogue it could not read in full, and can try again', async () => {
-    const routes: Record<string, unknown> = { '/api/v1/insurers?page=0&size=100': page([]), '/api/v1/plans?page=0&size=100': 503 }
+    const routes: Record<string, unknown> = { '/api/v1/insurers?page=0&size=100': pageOf([]), '/api/v1/plans?page=0&size=100': 503 }
     const api = createApi(server(routes))
     await expect(api.catalogue()).rejects.toThrow('unavailable')
-    routes['/api/v1/plans?page=0&size=100'] = page([{ id: 'a' }])
+    routes['/api/v1/plans?page=0&size=100'] = pageOf([plan('a')])
     await expect(api.catalogue()).resolves.toMatchObject({ plans: [{ id: 'a' }] })
   })
 
   it('hands over a read that has arrived without waiting', async () => {
-    const api = createApi(server({ [POLICIES]: page([policy()]) }))
+    const api = createApi(server({ [POLICIES]: pageOf([policy()]) }))
     const first = api.policies()
     expect(arrivedData(first)).toBeUndefined()
     await first
@@ -210,6 +257,179 @@ describe('client', () => {
     const open = (url: string) => createApi(server({ [path]: { url } })).documentUrl('c1', 'd1')
     await expect(open('javascript:alert(1)')).rejects.toThrow()
     await expect(open('https://files.example.com/d1')).resolves.toBe('https://files.example.com/d1')
+  })
+})
+
+describe('lists that do not add up', () => {
+  const full = (page: number, total: number) =>
+    pageOf(Array.from({ length: Math.min(100, total - page * 100) }, (_, i) => paid(`y${page * 100 + i}`)), { page, total })
+  const whole = full(0, 250)
+  const without = (name: string) => Object.fromEntries(Object.entries(whole).filter(([key]) => key !== name))
+
+  it.each([
+    ['no page count', without('totalPages')],
+    ['no record count', without('totalElements')],
+    ['no page number', without('page')],
+    ['no page size', without('size')],
+    ['a negative page count', { ...whole, totalPages: -1 }],
+    ['a fractional page count', { ...whole, totalPages: 2.5 }],
+    ['a page count in text', { ...whole, totalPages: '3' }],
+    ['a page count without an end', { ...whole, totalPages: 1e999 }],
+    ['a page size of nothing', { ...whole, size: 0, totalPages: 0 }],
+    ['fewer pages than its records need', { ...whole, totalPages: 1 }],
+    ['more pages than its records need', { ...whole, totalPages: 9 }],
+    ['another page than the one asked for', { ...whole, page: 1 }],
+    ['a short page with more to come', { ...whole, content: whole.content.slice(1) }],
+    ['an empty list that counts records', { ...pageOf([]), totalElements: 1, totalPages: 1 }],
+    ['a record that is nothing', pageOf([null])],
+    ['a payment without a status', pageOf([{ ...paid('y1'), status: undefined }])],
+    ['a payment without an amount', pageOf([{ ...paid('y1'), amount: null }])],
+  ])('refuses %s after one request, says nothing about money, and can try again', async (_what, reply) => {
+    const routes: Record<string, unknown> = { [PAYMENTS]: reply }
+    const fetcher = server(routes)
+    const api = createApi(fetcher)
+    const error = await api.payments().catch((cause: Error) => cause)
+    expect((error as Error).message).toContain('unavailable')
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    // The page then has no payments to go by.
+    expect(premiumState(undefined, 'p1')).toBe('unknown')
+    routes[PAYMENTS] = pageOf([paid('y1')])
+    await expect(api.payments()).resolves.toMatchObject({ items: [{ id: 'y1' }], partial: false })
+  })
+
+  it('stops when the server sends an earlier page again, and starts over on a retry', async () => {
+    let broken = true
+    const fetcher = vi.fn(async (path: string) => {
+      const page = Number(/page=(\d+)/.exec(path)![1])
+      return new Response(JSON.stringify(broken ? { ...full(0, 250), page } : full(page, 250)))
+    })
+    const api = createApi(fetcher)
+    await expect(api.payments(3)).rejects.toThrow('unavailable')
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    broken = false
+    await expect(api.payments(3)).resolves.toMatchObject({ partial: false })
+    expect(fetcher).toHaveBeenCalledTimes(5)
+  })
+
+  it('refuses a list that is too long after its first page', async () => {
+    const total = MOST_PAGES * 100 + 1
+    const plans = Array.from({ length: 100 }, (_, i) => plan(`a${i}`))
+    const fetcher = server({
+      '/api/v1/insurers?page=0&size=100': pageOf([]),
+      '/api/v1/plans?page=0&size=100': pageOf(plans, { total }),
+    })
+    await expect(createApi(fetcher).catalogue()).rejects.toThrow('unavailable')
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+
+  it('never reads more than the allowed pages, although the list keeps growing', async () => {
+    const fetcher = vi.fn(async (path: string) => {
+      const page = Number(/page=(\d+)/.exec(path)![1])
+      const { content, ...rest } = full(page, (page + 2) * 100)
+      const claims = content.map((entry) => ({ ...(entry as object), policyId: 'p1', benefitCode: 'X' }))
+      return new Response(JSON.stringify({ ...rest, content: claims }))
+    })
+    await expect(createApi(fetcher).claims()).rejects.toThrow('unavailable')
+    expect(fetcher).toHaveBeenCalledTimes(MOST_PAGES)
+  })
+
+  it('accepts a list that got shorter while it was read', async () => {
+    const fetcher = server({
+      [PAYMENTS]: full(0, 101),
+      [OLDER_PAYMENTS]: { ...pageOf([], { page: 1 }), totalElements: 100, totalPages: 1 },
+    })
+    await expect(createApi(fetcher).payments(2)).resolves.toMatchObject({ partial: false })
+  })
+
+  it('goes on where a page timed out, without reading the ones before it again', async () => {
+    const routes: Record<string, unknown> = {
+      [PAYMENTS]: full(0, 250),
+      [OLDER_PAYMENTS]: new DOMException('The operation timed out.', 'TimeoutError'),
+      '/api/v1/payments/mine?page=2&size=100': full(2, 250),
+    }
+    const fetcher = server(routes)
+    const api = createApi(fetcher)
+    await expect(api.payments(3)).rejects.toThrow('could not reach the service')
+    routes[OLDER_PAYMENTS] = full(1, 250)
+    expect((await api.payments(3)).items).toHaveLength(250)
+    expect(fetcher.mock.calls.map(([path]) => /page=(\d)/.exec(path)![1])).toEqual(['0', '1', '1', '2'])
+  })
+
+  it.each([
+    ['an object', { content: [] }],
+    ['nothing', null],
+    ['a payment without a status', [{ ...paid('y1'), status: 7 }]],
+  ])('refuses %s in place of the payments of a policy', async (_what, reply) => {
+    const api = createApi(server({ '/api/v1/payments?referenceId=p1': reply }))
+    await expect(api.paymentsFor('p1')).rejects.toThrow('unavailable')
+  })
+
+  it('refuses a policy, a quote and a payment without what their pages need', async () => {
+    const api = createApi(
+      server({ '/api/v1/policies/p1': { id: 'p1' }, '/api/v1/quotes/q1': { id: 'q1' }, '/api/v1/payments/y1': { id: 'y1' } }),
+    )
+    for (const read of [api.policy('p1'), api.policyNow('p1'), api.quote('q1'), api.paymentNow('y1')]) {
+      await expect(read).rejects.toMatchObject({ status: 502 })
+    }
+  })
+})
+
+describe('leaving while records load', () => {
+  /** Holds each answer until it is released, and ends a request whose signal says so. */
+  function slow(answers: (path: string) => unknown) {
+    const waiting: { path: string; signal?: AbortSignal; release: () => void }[] = []
+    const fetcher = vi.fn(
+      (path: string, init?: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          const signal = init?.signal ?? undefined
+          signal?.addEventListener('abort', () => reject(signal.reason))
+          waiting.push({ path, signal, release: () => resolve(new Response(JSON.stringify(answers(path)))) })
+        }),
+    )
+    return { fetcher, waiting }
+  }
+  const claim = (id: number) => ({ id: `c${id}`, policyId: 'p1', status: 'PAID', benefitCode: 'X' })
+  const claims = (path: string) => {
+    const page = Number(/page=(\d+)/.exec(path)![1])
+    return pageOf(Array.from({ length: 100 }, (_, i) => claim(page * 100 + i)), { page, total: 500 })
+  }
+  const soon = () => new Promise((resolve) => setTimeout(resolve, 5))
+
+  it('ends the request and asks for no further page', async () => {
+    const { fetcher, waiting } = slow(claims)
+    const api = createApi(fetcher)
+    const page = new AbortController()
+    const read = api.claims(page.signal).catch((error: Error) => error)
+    waiting[0]!.release()
+    await soon()
+    expect(waiting).toHaveLength(2)
+    page.abort()
+    await soon()
+    expect(waiting[1]!.signal!.aborted).toBe(true)
+    expect(await read).toBeInstanceOf(Error)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    // Coming back goes on from the page that had arrived.
+    void api.claims().catch(() => {})
+    await soon()
+    expect(waiting.map(({ path }) => /page=(\d)/.exec(path)![1])).toEqual(['0', '1', '1'])
+  })
+
+  it('keeps a read that the next page asks for as well', async () => {
+    const { fetcher, waiting } = slow(() => pageOf([policy()]))
+    const api = createApi(fetcher)
+    const [first, second] = [new AbortController(), new AbortController()]
+    const read = api.policies(first.signal)
+    first.abort()
+    expect(api.policies(second.signal)).toBe(read)
+    await soon()
+    expect(waiting[0]!.signal!.aborted).toBe(false)
+    waiting[0]!.release()
+    await expect(read).resolves.toHaveLength(1)
+    // Leaving after it has arrived takes nothing away.
+    second.abort()
+    await soon()
+    await api.policies()
+    expect(fetcher).toHaveBeenCalledTimes(1)
   })
 })
 

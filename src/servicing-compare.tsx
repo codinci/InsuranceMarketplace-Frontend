@@ -102,7 +102,7 @@ export function ComparePage(props: { ids: string[]; catalogue: Resource<Catalogu
 }
 
 function Comparison({ ids, loadPlan }: { ids: string[]; loadPlan: Api['plan'] }) {
-  const plans = useResource(`compare:${ids.join()}`, () => Promise.all(ids.map((id) => loadPlan(id))))
+  const plans = useResource(`compare:${ids.join()}`, (signal) => Promise.all(ids.map((id) => loadPlan(id, signal))))
   return (
     <Async resource={plans} what="these plans" rows={8}>
       {(data) => (

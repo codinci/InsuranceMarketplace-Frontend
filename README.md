@@ -108,6 +108,10 @@ The dashboard reads customer data from the gateway under `/api/v1`. It uses the 
 
 Payments come from one list of everything the customer paid or was paid, read 100 at a time. Opening **Payments** reads the newest ones again, because payouts and refunds arrive without the customer doing anything in the app. While older payments have not been read, the app says a premium is owed only if it has seen that premium unpaid.
 
+Every list is checked before it is used ([paging.ts](src/paging.ts)). The page number, size and totals must agree with each other and with the records, and each record must have the fields the app relies on. Otherwise the page says that it could not load and offers **Try again**. A list that goes on for more than 20 pages, or repeats itself, stops with the same message. A failed or incomplete payment answer never counts as proof that a premium is owed.
+
+A page reads what it shows. The overview reads the 100 newest claims and says so when there are more. It reads plan names only for the insurers the customer has cover with. All plans are read only to list or compare them. A page that was read once opens again without a request. Leaving a page stops the reads that only it was waiting for.
+
 Policy cards and plan listings take their photo and accents from the insurer code. An insurer without a theme gets a neutral one. See the [insurer themes and photo credits](BRAND.md#insurer-themes).
 
 ## Buying cover

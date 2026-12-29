@@ -14,6 +14,7 @@ import {
   phaseOf,
   planName,
   policyLabel,
+  type Api,
   type Benefit,
   type Catalogue,
   type Label,
@@ -33,8 +34,8 @@ export type Resource<T> =
 export const dataOf = <T,>(resource: Resource<T>): T | undefined =>
   resource.state === 'ready' ? resource.data : undefined
 
-/** Loads again when the key changes. A result for an older key is never shown. */
-export function useResource<T>(key: string, load: () => Promise<T>): Resource<T> {
+/** Loads again when the key changes. A result for an older key is never shown, and nothing waits for it any more. */
+export function useResource<T>(key: string, load: (signal: AbortSignal) => Promise<T>): Resource<T> {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<{ token: string; data?: T; error?: string }>()
   const token = `${key}:${attempt}`
@@ -42,7 +43,8 @@ export function useResource<T>(key: string, load: () => Promise<T>): Resource<T>
   // Before paint, so data that is already here never shows as loading.
   useLayoutEffect(() => {
     let current = true
-    const pending = load()
+    const leave = new AbortController()
+    const pending = load(leave.signal)
     const here = arrivedData(pending)
     if (here) {
       setResult({ token, data: here.data })
@@ -59,12 +61,21 @@ export function useResource<T>(key: string, load: () => Promise<T>): Resource<T>
     )
     return () => {
       current = false
+      leave.abort()
     }
     // The key names everything that load depends on.
   }, [token])
   if (result?.token !== token) return { state: 'loading' }
   if (result.error !== undefined) return { state: 'error', message: result.error, retry }
   return { state: 'ready', data: result.data as T }
+}
+
+const never = () => new Promise<never>(() => {})
+
+/** The names behind the codes of policies that a page has read by itself. Undefined until they are here, or if they fail. */
+export function useNames(api: Pick<Api, 'names'>, codes: string[]): Catalogue | undefined {
+  const own = [...new Set(codes)].sort()
+  return dataOf(useResource(`names:${own.join()}`, own.length ? (signal) => api.names(own, signal) : never))
 }
 
 export function Async<T>(props: {

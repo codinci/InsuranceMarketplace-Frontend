@@ -2,7 +2,15 @@
 const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
 const at = (offset) => `${day(offset)}T08:15:30.264230Z`
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
-const page = (content) => ({ content, page: 0, size: 100, totalElements: content.length, totalPages: content.length ? 1 : 0 })
+/** One page of a list, by the same rules as the gateway. */
+export const pageOf = (content, query) => {
+  const page = Math.max(0, Number(query.get('page')) || 0)
+  const size = Math.min(100, Math.max(1, Number(query.get('size')) || 20))
+  return {
+    content: content.slice(page * size, (page + 1) * size), page, size,
+    totalElements: content.length, totalPages: Math.ceil(content.length / size),
+  }
+}
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
 
 export const INSURERS = [
@@ -100,6 +108,7 @@ export const CUSTOMERS = createCustomers()
 /** Answers like the gateway: [status, body]. */
 export function answer(method, url, headers, body) {
   const { pathname: path, searchParams } = url
+  const page = (content) => pageOf(content, searchParams)
   // Builds from before ADR-032 of the backend sign in at /login.
   if (method === 'POST' && ['/api/v1/auth/session', '/api/v1/auth/login'].includes(path)) {
     const who = CUSTOMERS[JSON.parse(body).email.split('@')[0]]

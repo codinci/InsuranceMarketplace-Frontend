@@ -10,12 +10,11 @@ import {
   shiftDay,
   today,
   type Api,
-  type Catalogue,
   type Claim,
   type Payment,
   type PolicyDetail,
 } from './dashboard-data'
-import { Async, dataOf, Facts, Members, PageHead, PolicyCard, SectionHead, type Resource } from './dashboard-parts'
+import { Async, dataOf, Facts, Members, PageHead, PolicyCard, SectionHead, useNames, type Resource } from './dashboard-parts'
 import { Check, FormAlert, useErrorFocus } from './forms'
 import { asError } from './journey'
 import {
@@ -32,15 +31,15 @@ type Snapshot = { policy: PolicyDetail; payment?: Payment; day: string }
 
 export function CancelPage(props: {
   policyId: string
-  api: Pick<Api, 'policyNow' | 'paymentNow' | 'forgetCover'>
+  api: Pick<Api, 'policyNow' | 'paymentNow' | 'forgetCover' | 'names'>
   cancel: (policyId: string) => Promise<PolicyDetail>
   claims: Resource<Claim[]>
-  catalogue?: Catalogue
   /** Called when the policy may have changed, so other pages read their records again. */
   onChanged: () => void
 }) {
-  const { policyId, api, catalogue } = props
+  const { policyId, api } = props
   const [snapshot, setSnapshot] = useState<Snapshot>()
+  const catalogue = useNames(api, snapshot ? [snapshot.policy.insurerCode] : [])
   const [failure, setFailure] = useState('')
   const [problem, setProblem] = useState('')
   const [unconfirmed, setUnconfirmed] = useState(false)

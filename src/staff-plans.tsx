@@ -76,8 +76,8 @@ export function AdminPlansPage({ api, user, insurers }: { api: StaffApi; user: U
   const { busy, run } = useOnce()
   const platform = isPlatformAdmin(user)
   // The server scopes an insurer admin by their token, so no insurer is named for them.
-  const live = useLive(`plans:${status}:${insurerId}:${page}`, () =>
-    api.plans({ status: status || undefined, insurerId: (platform && insurerId) || undefined }, page),
+  const live = useLive(`plans:${status}:${insurerId}:${page}`, (signal) =>
+    api.plans({ status: status || undefined, insurerId: (platform && insurerId) || undefined }, page, signal),
   )
   usePageInRange(live.resource, page, setPage)
   const names = insurers.resource.state === 'ready' ? insurers.resource.data : []

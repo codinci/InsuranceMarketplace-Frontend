@@ -28,6 +28,7 @@ import {
   type PolicyDetail,
   type PolicySummary,
   type Profile,
+  type RecentClaims,
 } from './dashboard-data'
 import {
   ageLimits,
@@ -169,8 +170,9 @@ const QUOTE_NOTE = 'Prices depend on who you cover. Open a plan to see its benef
 export type OverviewProps = {
   user: User
   policies: Resource<PolicySummary[]>
-  claims: Resource<Claim[]>
+  claims: Resource<RecentClaims>
   payments: Resource<Payments>
+  /** Names for the policies, or a few plans to start with for a customer who has none. */
   catalogue: Resource<Catalogue>
   detail: Resource<PolicyDetail>
   selectedId?: string
@@ -186,7 +188,7 @@ export function Overview(props: OverviewProps) {
   const intro = owned
     ? headline(user.firstName, selected && sorted.length > 1 ? [selected] : owned, day)
     : { title: `Hello, ${user.firstName}.`, text: undefined }
-  const waiting = dataOf(claims)?.filter((claim) => claim.status === 'INFO_REQUESTED') ?? []
+  const waiting = dataOf(claims)?.items.filter((claim) => claim.status === 'INFO_REQUESTED') ?? []
   const isNew = owned?.length === 0
   const unpaid = sorted.filter((policy) => phaseOf(policy, day) === 'pending')
   return (
@@ -283,9 +285,16 @@ export function Overview(props: OverviewProps) {
           <section>
             <SectionHead title="Recent claims" href={link('claims')} more="All claims" />
             <Async resource={claims} what="your claims">
-              {(items) =>
+              {({ items, partial }) =>
                 items.length ? (
-                  <ClaimList claims={items.slice(0, 4)} />
+                  <>
+                    <ClaimList claims={items.slice(0, 4)} />
+                    {partial && (
+                      <p className="dash-more">
+                        This page checks your {items.length} newest claims. <a href={link('claims')}>See all claims</a> for older ones.
+                      </p>
+                    )}
+                  </>
                 ) : (
                   <Empty title="No claims yet">Claims on your policies will appear here with their progress.</Empty>
                 )

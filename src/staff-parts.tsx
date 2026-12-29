@@ -24,18 +24,18 @@ export type Live<T> = {
 type Snapshot<T> = { key: string; loaded: boolean; data?: T; error: string }
 
 /** Reads a record and keeps it on screen while it is read again, so a refresh never clears a form. */
-export function useLive<T>(key: string, load: () => Promise<T>): Live<T> {
+export function useLive<T>(key: string, load: (signal?: AbortSignal) => Promise<T>): Live<T> {
   const [state, setState] = useState<Snapshot<T>>({ key, loaded: false, error: '' })
   const [busy, setBusy] = useState(false)
   const turn = useRef(0)
   const loader = useRef(load)
   loader.current = load
 
-  const refresh = useCallback(async () => {
+  const read = useCallback(async (signal?: AbortSignal) => {
     const mine = ++turn.current
     setBusy(true)
     try {
-      const data = await loader.current()
+      const data = await loader.current(signal)
       if (mine !== turn.current) return undefined
       setState({ key, loaded: true, data, error: '' })
       return data
@@ -48,6 +48,7 @@ export function useLive<T>(key: string, load: () => Promise<T>): Live<T> {
       if (mine === turn.current) setBusy(false)
     }
   }, [key])
+  const refresh = useCallback(() => read(), [read])
 
   const put = useCallback(
     (data: T) => {
@@ -60,11 +61,14 @@ export function useLive<T>(key: string, load: () => Promise<T>): Live<T> {
   )
 
   useEffect(() => {
-    void refresh()
+    // Only this first read ends with the page. A later one belongs to a decision that has to be followed through.
+    const leave = new AbortController()
+    void read(leave.signal)
     return () => {
       turn.current++
+      leave.abort()
     }
-  }, [refresh])
+  }, [read])
 
   const current = state.key === key ? state : { key, loaded: false, error: '' }
   const resource: Resource<T> = current.loaded

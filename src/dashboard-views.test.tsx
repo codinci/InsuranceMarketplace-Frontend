@@ -126,7 +126,7 @@ const overview = (over: Partial<OverviewProps> = {}) =>
     <Overview
       user={user}
       policies={ready([policy])}
-      claims={ready([claim])}
+      claims={ready({ items: [claim], partial: false })}
       payments={ready({ items: [payment], partial: false })}
       catalogue={ready(catalogue)}
       detail={ready(detail)}
@@ -160,7 +160,7 @@ describe('overview', () => {
   })
 
   it('offers real plans to a new customer and hides empty activity', () => {
-    const page = overview({ policies: ready([]), claims: ready([]), payments: ready({ items: [], partial: false }) })
+    const page = overview({ policies: ready([]), claims: ready({ items: [], partial: false }), payments: ready({ items: [], partial: false }) })
     expect(page).toContain('Welcome, Amina.')
     expect(page).toContain('href="#/plans/plan1"')
     expect(page).not.toContain('Recent claims')

@@ -1,6 +1,6 @@
 /** A fictional gateway that keeps the state of one test. Its records come from the benchmark. No real person is in here. */
 import type { Route } from '@playwright/test'
-import { answer, CUSTOMERS } from '../benchmark/fixtures.mjs'
+import { answer, CUSTOMERS, pageOf, PLANS } from '../benchmark/fixtures.mjs'
 
 export const PASSWORD = 'a-made-up-password'
 export const RESET_TOKEN = 'Ab_-'.repeat(10) + 'xyz'
@@ -25,16 +25,7 @@ const STAFF = {
 type Answer = [status: number, body?: unknown]
 export type Call = { method: string; path: string; query: string; body: any; key?: string }
 
-const list = (content: unknown[], page = 0, size = 100): Answer => [
-  200,
-  {
-    content: content.slice(page * size, (page + 1) * size),
-    page,
-    size,
-    totalElements: content.length,
-    totalPages: Math.ceil(content.length / size),
-  },
-]
+const list = (content: unknown[], url: URL): Answer => [200, pageOf(content, url.searchParams)]
 
 export class Gateway {
   readonly calls: Call[] = []
@@ -46,6 +37,13 @@ export class Gateway {
   down = false
   /** How many older payments the customer has besides the few in the benchmark. */
   older = 0
+  /** How many plans are on sale and how many claims the customer has, in place of the few in the benchmark. */
+  plans?: number
+  claimCount?: number
+  /** Answers to give in place of the usual ones, by method and path. */
+  replace: Record<string, unknown> = {}
+  /** Leaves a request without an answer while its query holds this. */
+  hold?: string
   premium = 'PENDING'
   claim = { ...CLAIM, amountEligible: 3000, flagged: true }
   private paid = new Map<string, Answer>()
@@ -65,7 +63,9 @@ export class Gateway {
       key: headers['idempotency-key'],
     }
     this.calls.push(call)
-    const [status, body] = this.down ? [503] : this.reply(call, url, headers, text)
+    if (this.hold && call.query.includes(this.hold)) return
+    const instead = this.replace[`${call.method} ${call.path}`]
+    const [status, body] = this.down ? [503] : instead ? [200, instead] : this.reply(call, url, headers, text)
     if (status === 501) this.unanswered.push(`${call.method} ${call.path}`)
     await route.fulfill({ status, contentType: 'application/json', body: body === undefined ? '' : JSON.stringify(body) })
   }
@@ -93,7 +93,7 @@ export class Gateway {
         return [204]
     }
     if (!this.session || !headers.authorization) return [401, { code: 'UNAUTHENTICATED' }]
-    return this.session === 'staff' ? this.forStaff(call) : this.forCustomer(call, url, headers, text)
+    return this.session === 'staff' ? this.forStaff(call, url) : this.forCustomer(call, url, headers, text)
   }
 
   private get due() {
@@ -109,6 +109,28 @@ export class Gateway {
     }
   }
 
+  /** The benchmark's plans first, so its policies keep their names. The rest belong to twenty more insurers. */
+  private get market() {
+    const known = Object.values(PLANS).flat()
+    const more = Array.from({ length: Math.max(0, (this.plans ?? 0) - known.length) }, (_, i) => ({
+      ...known[0]!,
+      id: `00000000-0000-4000-8000-${String(700_000 + i).padStart(12, '0')}`,
+      insurerCode: `INSURER_${i % 20}`,
+      code: `PLAN_${i}`,
+      name: `Plan ${i}`,
+    }))
+    return this.plans === undefined ? known : [...known, ...more].slice(0, this.plans)
+  }
+
+  private get filed() {
+    if (this.claimCount === undefined) return claims
+    return Array.from({ length: this.claimCount }, (_, i) => ({
+      ...claims[i % claims.length]!,
+      id: `00000000-0000-4000-8000-${String(800_000 + i).padStart(12, '0')}`,
+      claimNumber: `CLM-ACACIA-2026-${String(i).padStart(6, '0')}`,
+    }))
+  }
+
   private forCustomer(call: Call, url: URL, headers: Record<string, string>, text: string): Answer {
     const { method, path, body, key } = call
     const status = this.premium === 'SUCCEEDED' ? 'ACTIVE' : 'PENDING_PAYMENT'
@@ -118,9 +140,16 @@ export class Gateway {
       case 'GET /me/profile':
         return [404, { code: 'PROFILE_NOT_FOUND' }]
       case 'GET /notifications':
-        return list([{ id: 'n1', type: 'ClaimApproved', subject: 'Claim approved', body: 'Your claim was approved.', sentAt: '2026-12-01T08:00:00Z' }])
+        return list([{ id: 'n1', type: 'ClaimApproved', subject: 'Claim approved', body: 'Your claim was approved.', sentAt: '2026-12-01T08:00:00Z' }], url)
+      case 'GET /plans':
+        return list(this.market, url)
+      case 'GET /insurers/ACACIA/plans':
+      case 'GET /insurers/BAOBAB/plans':
+        return list(this.market.filter((plan) => plan.insurerCode === path.split('/')[2]), url)
+      case 'GET /claims':
+        return list(this.filed, url)
       case 'GET /policies':
-        return list([{ ...upcoming, ...bought, id: UNPAID }, ...policies])
+        return list([{ ...upcoming, ...bought, id: UNPAID }, ...policies], url)
       case `GET /policies/${UNPAID}`:
         return [200, { ...details[main], ...bought, id: UNPAID, startDate: upcoming.startDate, endDate: upcoming.endDate, paymentId: PREMIUM }]
       case `GET /payments/${PREMIUM}`:
@@ -140,28 +169,28 @@ export class Gateway {
           id: `00000000-0000-4000-8000-${String(500_000 + i).padStart(12, '0')}`,
           createdAt: new Date(Date.UTC(2025, 0, 1) - i * 86_400_000).toISOString(),
         }))
-        return list([this.due, ...payments, ...past], Number(url.searchParams.get('page')))
+        return list([this.due, ...payments, ...past], url)
       }
     }
     const [code, value] = method === 'GET' ? (answer(method, url, headers, text) as Answer) : [404]
     return code === 404 ? [501] : [code, value]
   }
 
-  private forStaff({ method, path, body }: Call): Answer {
+  private forStaff({ method, path, body }: Call, url: URL): Answer {
     const claim = `/claims/${CLAIM.id}`
     switch (`${method} ${path}`) {
       case 'GET /auth/me':
         return [200, STAFF]
       case 'GET /insurers':
-        return list([{ id: STAFF.insurerId, code: 'ACACIA', name: 'Acacia Assurance (fictional)' }])
+        return list([{ id: STAFF.insurerId, code: 'ACACIA', name: 'Acacia Assurance (fictional)' }], url)
       case 'GET /claims/queue':
-        return list([this.claim])
+        return list([this.claim], url)
       case `GET ${claim}`:
         return [200, this.claim]
       case `GET ${claim}/history`:
-        return list([{ from: null, to: 'SUBMITTED', reason: null, actorRole: 'CUSTOMER', changedAt: CLAIM.submittedAt }])
+        return list([{ from: null, to: 'SUBMITTED', reason: null, actorRole: 'CUSTOMER', changedAt: CLAIM.submittedAt }], url)
       case `GET ${claim}/documents`:
-        return list([{ id: 'd1', fileName: 'invoice.pdf', docType: 'INVOICE', sizeBytes: 20480, uploadedAt: CLAIM.submittedAt }])
+        return list([{ id: 'd1', fileName: 'invoice.pdf', docType: 'INVOICE', sizeBytes: 20480, uploadedAt: CLAIM.submittedAt }], url)
       case `POST ${claim}/request-info`:
         this.claim = { ...this.claim, status: 'INFO_REQUESTED', decisionReason: body.message, version: this.claim.version + 1 }
         return [200, this.claim]

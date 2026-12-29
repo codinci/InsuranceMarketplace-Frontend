@@ -9,13 +9,12 @@ import {
   link,
   money,
   type Api,
-  type Catalogue,
   type PlanDetail,
   type Profile,
   type Quote,
   type Relationship,
 } from './dashboard-data'
-import { ageLimits, Async, Facts, InsurerTag, PageHead, PhotoCredits, PremiumFacts, SectionHead, Terms, type Resource } from './dashboard-parts'
+import { ageLimits, Async, Facts, InsurerTag, PageHead, PhotoCredits, PremiumFacts, SectionHead, Terms, useNames, type Resource } from './dashboard-parts'
 import { Check, Choice, Field, FormAlert, SexChoice, useErrorFocus, useMounted } from './forms'
 import { insurerTheme } from './insurer-theme'
 import {
@@ -332,16 +331,18 @@ export type QuotePageProps = {
   quote: Resource<Quote>
   plan: Resource<PlanDetail>
   profile: Resource<Profile | null>
-  catalogue?: Catalogue
   day: string
   memory: Memory
-  api: Pick<Api, 'purchase' | 'quote' | 'saveProfile' | 'clear'>
+  api: Pick<Api, 'purchase' | 'quote' | 'saveProfile' | 'clear' | 'names'>
   /** Loads records again after something changed on the server. */
   onChanged: () => void
 }
 
 export function QuotePage(props: QuotePageProps) {
-  const { catalogue, day } = props
+  const { day } = props
+  // The plan names its insurer. Only without it, as when it is no longer on sale, does the name come from the list.
+  const code = props.plan.state === 'error' && props.quote.state === 'ready' ? props.quote.data.insurerCode : ''
+  const catalogue = useNames(props.api, code ? [code] : [])
   return (
     <>
       <PageHead title="Your quote" back={{ href: link('plans'), text: 'All plans' }} />
