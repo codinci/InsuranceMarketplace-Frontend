@@ -92,6 +92,9 @@ export function PayPage(props: {
   async function run(kind: 'pay' | 'check', work: () => Promise<void>) {
     if (working.current) return
     working.current = true
+    // Keep keyboard navigation beside the payment before disabling the focused button.
+    const active = document.activeElement
+    if (active?.matches('button') && outcome.current?.parentElement?.contains(active)) outcome.current.focus()
     setBusy(kind)
     setProblem('')
     try {

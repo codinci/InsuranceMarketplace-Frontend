@@ -92,7 +92,7 @@ export const isWebKit = (page: Page) => page.context().browser()!.browserType().
  */
 export async function tabTo(page: Page, role: 'link' | 'button' | 'radio' | 'checkbox' | 'textbox', name: string | RegExp, most = 40) {
   const target = page.getByRole(role, { name }).first()
-  if (role === 'link' && isWebKit(page)) {
+  if (role === 'link' && isWebKit(page) && process.platform !== 'linux') {
     await target.focus()
     return expect(target).toBeFocused()
   }

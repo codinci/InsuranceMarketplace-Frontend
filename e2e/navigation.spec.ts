@@ -139,8 +139,8 @@ for (const { who, address, title, first } of WORKSPACES) {
       await expect(page).toHaveTitle(`${title} | Miale`)
 
       await page.keyboard.press('Tab')
-      if (isWebKit(page)) {
-        // Past the menu too, but the first link is not a stop of this key.
+      if (isWebKit(page) && process.platform !== 'linux') {
+        // WebKit on Linux includes ordinary links in the Tab order.
         expect(await page.evaluate(() => !!document.activeElement?.closest('main') && !document.activeElement.matches('a'))).toBe(true)
         await page.locator('main a').first().focus()
       }

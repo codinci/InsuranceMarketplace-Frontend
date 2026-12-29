@@ -88,7 +88,9 @@ test('a form that would be lost stays until the customer agrees to leave it', as
   await expectNothingKept(page)
 
   await page.goBack()
+  await expect(question(page).getByRole('button', { name: 'Keep editing' })).toBeFocused()
   await page.keyboard.press('Escape')
+  await expect(question(page)).toHaveCount(0)
   await expect.poll(() => place(page)).toBe(form)
   await page.goBack()
   await question(page).getByRole('button', { name: 'Leave and discard' }).click()

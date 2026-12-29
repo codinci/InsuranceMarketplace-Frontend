@@ -25,7 +25,7 @@ export default defineConfig({
     // Browsers differ in how they report code that did not load, how the Tab key moves and how history works, so these are
     // checked in a second one.
     { name: 'firefox', testMatch: ['recovery.spec.ts', 'navigation.spec.ts', 'unsaved.spec.ts', 'catalogue.spec.ts'], use: { ...devices['Desktop Firefox'], viewport } },
-    // Safari's engine, with Safari's defaults: the Tab key passes links by, and Option and Tab reaches them.
+    // WebKit's default Tab order varies by platform.
     {
       name: 'webkit',
       testMatch: ['recovery.spec.ts', 'navigation.spec.ts', 'unsaved.spec.ts', 'accessibility.spec.ts', 'catalogue.spec.ts'],
