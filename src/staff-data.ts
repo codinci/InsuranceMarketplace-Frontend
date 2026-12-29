@@ -12,6 +12,7 @@ import {
   type StatusChange,
 } from './dashboard-data'
 import type { User } from './auth'
+import { PAGE_SIZE as WHOLE_PAGE, parsePage, readPages, record, withText, type Page } from './paging'
 
 /** The claim as a reviewer sees it: the customer's fields and the working fields. */
 export type StaffClaim = Claim & {
@@ -52,7 +53,7 @@ export type StaffInput = {
   /** Null only for a platform admin made by a platform admin. */
   insurerId: string | null
 }
-export type Paged<T> = { content: T[]; page: number; totalElements: number; totalPages: number }
+export type Paged<T> = Page<T>
 
 export type Decision =
   | { kind: 'start' }
@@ -126,8 +127,6 @@ export class StaffError extends DashboardError {
 
 export const asStaffError = (error: unknown) => (error instanceof StaffError ? error : new StaffError(500))
 
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
 async function failure(response: Response): Promise<StaffError> {
@@ -176,22 +175,22 @@ export function createStaffApi(fetcher: Fetcher) {
       body: body === undefined ? undefined : JSON.stringify(body),
     })
 
-  async function page<T>(path: string, query: Record<string, string | number | undefined>): Promise<Paged<T>> {
+  type Query = Record<string, string | number | undefined> & { page: number }
+  async function page<T>(path: string, fits: (value: unknown) => boolean, query: Query, signal?: AbortSignal): Promise<Paged<T>> {
     const params = new URLSearchParams()
     for (const [name, value] of Object.entries(query)) if (value !== undefined) params.set(name, String(value))
-    const body = await call<Paged<T> | null>(`${path}?${params}`)
-    if (!body || !Array.isArray(body.content)) throw new StaffError(502)
-    return body
+    const found = parsePage<T>(await call(`${path}?${params}`, signal && { signal }), query.page, fits)
+    if (!found) throw new StaffError(502)
+    return found
   }
 
-  async function all<T>(path: string): Promise<T[]> {
-    const items: T[] = []
-    for (let n = 0; ; n++) {
-      const body = await page<T>(path, { page: n, size: 100 })
-      items.push(...body.content)
-      if (!body.content.length || n + 1 >= body.totalPages) return items
-    }
-  }
+  const all = async <T>(path: string, fits: (value: unknown) => boolean, signal?: AbortSignal): Promise<T[]> =>
+    (
+      await readPages(
+        (n) => page<T>(path, fits, { page: n, size: WHOLE_PAGE }, signal),
+        () => new StaffError(502),
+      )
+    ).items
 
   async function whole<T extends { id: string; status: string }>(pending: Promise<T>): Promise<T> {
     const body = await pending
@@ -203,11 +202,13 @@ export function createStaffApi(fetcher: Fetcher) {
   const claimPath = (claimId: string) => `/api/v1/claims/${id(claimId)}`
 
   return {
-    queue: (status: string | undefined, n: number) =>
-      page<StaffClaim>('/api/v1/claims/queue', { status, page: n, size: PAGE_SIZE }),
-    claim: (claimId: string) => whole(call<StaffClaim>(claimPath(claimId))),
-    history: (claimId: string) => all<StaffStatusChange>(`${claimPath(claimId)}/history`),
-    documents: (claimId: string) => all<ClaimDocument>(`${claimPath(claimId)}/documents`),
+    queue: (status: string | undefined, n: number, signal?: AbortSignal) =>
+      page<StaffClaim>('/api/v1/claims/queue', withText('id', 'status'), { status, page: n, size: PAGE_SIZE }, signal),
+    claim: (claimId: string, signal?: AbortSignal) => whole(call<StaffClaim>(claimPath(claimId), signal && { signal })),
+    history: (claimId: string, signal?: AbortSignal) =>
+      all<StaffStatusChange>(`${claimPath(claimId)}/history`, withText('to', 'changedAt'), signal),
+    documents: (claimId: string, signal?: AbortSignal) =>
+      all<ClaimDocument>(`${claimPath(claimId)}/documents`, withText('id', 'docType', 'fileName', 'uploadedAt'), signal),
     /** The link works for five minutes, so it is fetched on each click. */
     documentUrl: async (claimId: string, documentId: string) => {
       const { url } = record(await call(`${claimPath(claimId)}/documents/${id(documentId)}/download-url`))
@@ -230,14 +231,14 @@ export function createStaffApi(fetcher: Fetcher) {
       }
     },
 
-    insurers: () => all<Insurer>('/api/v1/insurers'),
+    insurers: (signal?: AbortSignal) => all<Insurer>('/api/v1/insurers', withText('id', 'code', 'name'), signal),
     createInsurer: async (input: { code: string; name: string }) => {
       const insurer = await post<Insurer>('/api/v1/admin/insurers', input)
       if (!insurer?.id) throw new StaffError(502)
       return insurer
     },
-    plans: (filter: { status?: string; insurerId?: string }, n: number) =>
-      page<AdminPlan>('/api/v1/admin/plans', { ...filter, page: n, size: PAGE_SIZE }),
+    plans: (filter: { status?: string; insurerId?: string }, n: number, signal?: AbortSignal) =>
+      page<AdminPlan>('/api/v1/admin/plans', withText('id', 'name', 'status'), { ...filter, page: n, size: PAGE_SIZE }, signal),
     /** The file's own text is sent, so nothing in it is rounded or reordered on the way. */
     importPlan: async (insurerId: string, document: string, dryRun: boolean) => {
       const result = await call<ImportResult>(

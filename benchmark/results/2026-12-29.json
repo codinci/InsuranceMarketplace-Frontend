@@ -1,0 +1,4527 @@
+{
+ "when": "2026-12-29T06:45:55.599Z",
+ "browser": "Chromium 161.0.8219.4",
+ "runs": 9,
+ "encoding": "gzip",
+ "builds": {
+  "before": {
+   "commit": "d1ac251c8d247d1d1ca2c7fe723b3f061122e3e7",
+   "uncommittedChanges": false,
+   "digest": "a64b49398098328d"
+  },
+  "after": {
+   "commit": "188eb420f42eef6e917a9898dac6fa7f9081d29a",
+   "uncommittedChanges": false,
+   "digest": "e93a01666d95b08c"
+  }
+ },
+ "fixtures": "93c8143c0365bae2",
+ "paceMs": {
+  "start": 116,
+  "end": 113
+ },
+ "phone": {
+  "viewport": {
+   "width": 412,
+   "height": 823
+  },
+  "deviceScaleFactor": 1.75,
+  "isMobile": true,
+  "hasTouch": true
+ },
+ "network": {
+  "offline": false,
+  "latency": 150,
+  "downloadThroughput": 209715.2,
+  "uploadThroughput": 96000
+ },
+ "cpuSlowdown": 4,
+ "apiDelay": 40,
+ "repeatedAfterSleep": 0,
+ "scenarios": {
+  "sign-in": {
+   "before": {
+    "times": {
+     "firstPaint": {
+      "median": 496,
+      "min": 444,
+      "max": 544,
+      "values": [
+       528,
+       532,
+       464,
+       444,
+       460,
+       544,
+       468,
+       536,
+       496
+      ]
+     },
+     "largestPaint": {
+      "median": 588,
+      "min": 552,
+      "max": 792,
+      "values": [
+       588,
+       792,
+       620,
+       552,
+       620,
+       588,
+       560,
+       612,
+       572
+      ]
+     },
+     "usableForm": {
+      "median": 696.7000000001863,
+      "min": 636.8999999994412,
+      "max": 859.5,
+      "values": [
+       775.9000000003725,
+       859.5,
+       650.7000000001863,
+       636.8999999994412,
+       641.9000000003725,
+       717.3999999994412,
+       696.7000000001863,
+       795.2000000001863,
+       687.2000000001863
+      ]
+     },
+     "blocked": {
+      "median": 82,
+      "min": 39,
+      "max": 216,
+      "values": [
+       177,
+       216,
+       65,
+       39,
+       45,
+       122,
+       81,
+       135,
+       82
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "ASIDE maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 53027,
+    "transferredRuns": [
+     53027,
+     53027,
+     53027,
+     53027,
+     53027,
+     53027,
+     53027,
+     53027,
+     53027
+    ],
+    "decoded": 94187,
+    "weight": {
+     "html": {
+      "transferred": 7448,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 21141,
+      "decoded": 52369
+     },
+     "css": {
+      "transferred": 0,
+      "decoded": 0
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 11554,
+      "decoded": 11350
+     },
+     "api": {
+      "transferred": 0,
+      "decoded": 0
+     }
+    },
+    "counts": {
+     "page": 5,
+     "api": 0
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7448,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-BVm_m2dr.js",
+      "bytes": 12693,
+      "decoded": 32386
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     }
+    ]
+   },
+   "after": {
+    "times": {
+     "firstPaint": {
+      "median": 508,
+      "min": 460,
+      "max": 612,
+      "values": [
+       612,
+       576,
+       460,
+       500,
+       500,
+       532,
+       520,
+       508,
+       492
+      ]
+     },
+     "largestPaint": {
+      "median": 576,
+      "min": 572,
+      "max": 652,
+      "values": [
+       652,
+       600,
+       572,
+       576,
+       576,
+       580,
+       576,
+       636,
+       572
+      ]
+     },
+     "usableForm": {
+      "median": 699,
+      "min": 653.7999999998137,
+      "max": 776.7999999998137,
+      "values": [
+       776.7999999998137,
+       775.7000000001863,
+       663.3000000007451,
+       662.9000000003725,
+       699,
+       716.9000000003725,
+       755.5999999996275,
+       669.5,
+       653.7999999998137
+      ]
+     },
+     "blocked": {
+      "median": 88,
+      "min": 53,
+      "max": 237,
+      "values": [
+       237,
+       211,
+       53,
+       75,
+       75,
+       130,
+       174,
+       88,
+       84
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "ASIDE maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 53024,
+    "transferredRuns": [
+     53024,
+     53024,
+     53024,
+     53024,
+     53024,
+     53024,
+     53024,
+     53024,
+     53024
+    ],
+    "decoded": 94171,
+    "weight": {
+     "html": {
+      "transferred": 7447,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 21139,
+      "decoded": 52353
+     },
+     "css": {
+      "transferred": 0,
+      "decoded": 0
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 11554,
+      "decoded": 11350
+     },
+     "api": {
+      "transferred": 0,
+      "decoded": 0
+     }
+    },
+    "counts": {
+     "page": 5,
+     "api": 0
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7447,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-6cwaUrll.js",
+      "bytes": 12691,
+      "decoded": 32370
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     }
+    ]
+   }
+  },
+  "overview-acacia-cold": {
+   "before": {
+    "times": {
+     "content": {
+      "median": 1524.2000000001863,
+      "min": 1307.0999999996275,
+      "max": 1609.2000000001863,
+      "values": [
+       1470.0999999996275,
+       1524.2000000001863,
+       1419.7000000001863,
+       1469.7999999998137,
+       1524.2999999998137,
+       1307.0999999996275,
+       1540.3999999994412,
+       1585,
+       1609.2000000001863
+      ]
+     },
+     "photo": {
+      "median": 1524.2000000001863,
+      "min": 1307.0999999996275,
+      "max": 1609.2000000001863,
+      "values": [
+       1470.0999999996275,
+       1524.2000000001863,
+       1419.7000000001863,
+       1469.7999999998137,
+       1524.2999999998137,
+       1307.0999999996275,
+       1540.3999999994412,
+       1585,
+       1609.2000000001863
+      ]
+     },
+     "complete": {
+      "median": 1594.199999999255,
+      "min": 1383.2000000001863,
+      "max": 1696.9000000003725,
+      "values": [
+       1594.199999999255,
+       1557.1000000005588,
+       1465.1000000005588,
+       1520.5999999996275,
+       1624.5999999996275,
+       1383.2000000001863,
+       1608.2999999998137,
+       1690,
+       1696.9000000003725
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "DIV maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 93720,
+    "transferredRuns": [
+     93720,
+     93720,
+     93720,
+     93720,
+     93720,
+     93720,
+     93720,
+     93720,
+     93720
+    ],
+    "decoded": 187384,
+    "weight": {
+     "html": {
+      "transferred": 7448,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 41938,
+      "decoded": 108736
+     },
+     "css": {
+      "transferred": 6612,
+      "decoded": 25088
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 11554,
+      "decoded": 11350
+     },
+     "api": {
+      "transferred": 13284,
+      "decoded": 11742
+     }
+    },
+    "counts": {
+     "page": 9,
+     "api": 8
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7448,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-BVm_m2dr.js",
+      "bytes": 12693,
+      "decoded": 32386
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-LeMGwww2.js",
+      "bytes": 10842,
+      "decoded": 30949
+     },
+     {
+      "url": "/assets/dashboard-BK-bPAQS.js",
+      "bytes": 9955,
+      "decoded": 25418
+     },
+     {
+      "url": "/assets/dashboard-CtWJN4IO.css",
+      "bytes": 5277,
+      "decoded": 21771
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies?page=0&size=100",
+      "bytes": 715,
+      "decoded": 534
+     },
+     {
+      "url": "/api/v1/payments/mine?page=0&size=100",
+      "bytes": 1206,
+      "decoded": 1024
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/plans?page=0&size=100",
+      "bytes": 2022,
+      "decoded": 1840
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000001001",
+      "bytes": 4233,
+      "decoded": 4051
+     }
+    ]
+   },
+   "after": {
+    "times": {
+     "content": {
+      "median": 1496.7000000001863,
+      "min": 1321.7999999998137,
+      "max": 1599.7000000001863,
+      "values": [
+       1549.5999999996275,
+       1599.7000000001863,
+       1497.7000000001863,
+       1586.2000000001863,
+       1417.2999999998137,
+       1321.7999999998137,
+       1416.9000000003725,
+       1496.7000000001863,
+       1451.7000000001863
+      ]
+     },
+     "photo": {
+      "median": 1496.7000000001863,
+      "min": 1321.7999999998137,
+      "max": 1599.7000000001863,
+      "values": [
+       1549.5999999996275,
+       1599.7000000001863,
+       1497.7000000001863,
+       1586.2000000001863,
+       1417.2999999998137,
+       1321.7999999998137,
+       1416.9000000003725,
+       1496.7000000001863,
+       1451.7000000001863
+      ]
+     },
+     "complete": {
+      "median": 1558.800000000745,
+      "min": 1418.0999999996275,
+      "max": 1688,
+      "values": [
+       1619.5,
+       1688,
+       1558.800000000745,
+       1669.1000000005588,
+       1492.5,
+       1418.0999999996275,
+       1492,
+       1571.4000000003725,
+       1520.5
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "DIV maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 96705,
+    "transferredRuns": [
+     96705,
+     96705,
+     96705,
+     96705,
+     96705,
+     96705,
+     96705,
+     96705,
+     96705
+    ],
+    "decoded": 195216,
+    "weight": {
+     "html": {
+      "transferred": 7447,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 44534,
+      "decoded": 115796
+     },
+     "css": {
+      "transferred": 6756,
+      "decoded": 25794
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 11554,
+      "decoded": 11350
+     },
+     "api": {
+      "transferred": 13530,
+      "decoded": 11808
+     }
+    },
+    "counts": {
+     "page": 9,
+     "api": 9
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7447,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-6cwaUrll.js",
+      "bytes": 12691,
+      "decoded": 32370
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-DuQcr3qU.js",
+      "bytes": 11081,
+      "decoded": 31418
+     },
+     {
+      "url": "/assets/dashboard-DRNX_saT.js",
+      "bytes": 12314,
+      "decoded": 32025
+     },
+     {
+      "url": "/assets/dashboard-BMSTcNo8.css",
+      "bytes": 5421,
+      "decoded": 22477
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies?page=0&size=100",
+      "bytes": 715,
+      "decoded": 534
+     },
+     {
+      "url": "/api/v1/payments/mine?page=0&size=100",
+      "bytes": 1206,
+      "decoded": 1024
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000001001",
+      "bytes": 4233,
+      "decoded": 4051
+     },
+     {
+      "url": "/api/v1/insurers/ACACIA/plans?page=0&size=100",
+      "bytes": 1139,
+      "decoded": 958
+     },
+     {
+      "url": "/api/v1/insurers/BAOBAB/plans?page=0&size=100",
+      "bytes": 1129,
+      "decoded": 948
+     }
+    ]
+   }
+  },
+  "overview-baobab-cold": {
+   "before": {
+    "times": {
+     "content": {
+      "median": 1617.7000000001863,
+      "min": 1454.5,
+      "max": 1719.800000000745,
+      "values": [
+       1535.0999999996275,
+       1604.0999999996275,
+       1541.5999999996275,
+       1719.800000000745,
+       1617.7000000001863,
+       1639.5,
+       1689.5,
+       1652.3999999994412,
+       1454.5
+      ]
+     },
+     "photo": {
+      "median": 1634.6000000005588,
+      "min": 1540.5,
+      "max": 1782.5999999996275,
+      "values": [
+       1540.5,
+       1604.0999999996275,
+       1552.4000000003725,
+       1719.800000000745,
+       1634.6000000005588,
+       1656.2000000001863,
+       1689.5,
+       1782.5999999996275,
+       1556.2999999998137
+      ]
+     },
+     "complete": {
+      "median": 1713.2999999998137,
+      "min": 1499.4000000003725,
+      "max": 1822.7999999998137,
+      "values": [
+       1589,
+       1667.0999999996275,
+       1554.0999999996275,
+       1779.2000000001863,
+       1740,
+       1713.2999999998137,
+       1822.7999999998137,
+       1757.199999999255,
+       1499.4000000003725
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "DIV baobab-tarangire-small-QeuUzw3-.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 111146,
+    "transferredRuns": [
+     111146,
+     111146,
+     111146,
+     111146,
+     111146,
+     111146,
+     111146,
+     111146,
+     111146
+    ],
+    "decoded": 204606,
+    "weight": {
+     "html": {
+      "transferred": 7448,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 41938,
+      "decoded": 108736
+     },
+     "css": {
+      "transferred": 6612,
+      "decoded": 25088
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 28983,
+      "decoded": 28575
+     },
+     "api": {
+      "transferred": 13281,
+      "decoded": 11739
+     }
+    },
+    "counts": {
+     "page": 10,
+     "api": 8
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7448,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-BVm_m2dr.js",
+      "bytes": 12693,
+      "decoded": 32386
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-LeMGwww2.js",
+      "bytes": 10842,
+      "decoded": 30949
+     },
+     {
+      "url": "/assets/dashboard-BK-bPAQS.js",
+      "bytes": 9955,
+      "decoded": 25418
+     },
+     {
+      "url": "/assets/dashboard-CtWJN4IO.css",
+      "bytes": 5277,
+      "decoded": 21771
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies?page=0&size=100",
+      "bytes": 716,
+      "decoded": 535
+     },
+     {
+      "url": "/api/v1/payments/mine?page=0&size=100",
+      "bytes": 1206,
+      "decoded": 1024
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/plans?page=0&size=100",
+      "bytes": 2022,
+      "decoded": 1840
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000002001",
+      "bytes": 4229,
+      "decoded": 4047
+     },
+     {
+      "url": "/assets/baobab-tarangire-small-QeuUzw3-.avif",
+      "bytes": 17429,
+      "decoded": 17225
+     }
+    ]
+   },
+   "after": {
+    "times": {
+     "content": {
+      "median": 1574.6000000005588,
+      "min": 1457,
+      "max": 2523.5,
+      "values": [
+       1457,
+       1574.6000000005588,
+       1509.800000000745,
+       2523.5,
+       1510.7000000001863,
+       1545.2000000001863,
+       1759.1000000005588,
+       1765.5,
+       1747.199999999255
+      ]
+     },
+     "photo": {
+      "median": 1577.7999999998137,
+      "min": 1527.7000000001863,
+      "max": 2523.5,
+      "values": [
+       1527.7000000001863,
+       1575.5,
+       1537.9000000003725,
+       2523.5,
+       1577.7999999998137,
+       1562.7999999998137,
+       1759.1000000005588,
+       1765.5,
+       1747.199999999255
+      ]
+     },
+     "complete": {
+      "median": 1658.7000000001863,
+      "min": 1518.7999999998137,
+      "max": 2662.7999999998137,
+      "values": [
+       1518.7999999998137,
+       1658.7000000001863,
+       1641.1000000005588,
+       2662.7999999998137,
+       1603.7000000001863,
+       1624.8999999994412,
+       1891.800000000745,
+       1905.0999999996275,
+       1844.7999999998137
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "DIV baobab-tarangire-small-QeuUzw3-.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 114131,
+    "transferredRuns": [
+     114131,
+     114131,
+     114131,
+     114131,
+     114131,
+     114131,
+     114131,
+     114131,
+     114131
+    ],
+    "decoded": 212438,
+    "weight": {
+     "html": {
+      "transferred": 7447,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 44534,
+      "decoded": 115796
+     },
+     "css": {
+      "transferred": 6756,
+      "decoded": 25794
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 28983,
+      "decoded": 28575
+     },
+     "api": {
+      "transferred": 13527,
+      "decoded": 11805
+     }
+    },
+    "counts": {
+     "page": 10,
+     "api": 9
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7447,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-6cwaUrll.js",
+      "bytes": 12691,
+      "decoded": 32370
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-DuQcr3qU.js",
+      "bytes": 11081,
+      "decoded": 31418
+     },
+     {
+      "url": "/assets/dashboard-DRNX_saT.js",
+      "bytes": 12314,
+      "decoded": 32025
+     },
+     {
+      "url": "/assets/dashboard-BMSTcNo8.css",
+      "bytes": 5421,
+      "decoded": 22477
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies?page=0&size=100",
+      "bytes": 716,
+      "decoded": 535
+     },
+     {
+      "url": "/api/v1/payments/mine?page=0&size=100",
+      "bytes": 1206,
+      "decoded": 1024
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000002001",
+      "bytes": 4229,
+      "decoded": 4047
+     },
+     {
+      "url": "/api/v1/insurers/ACACIA/plans?page=0&size=100",
+      "bytes": 1139,
+      "decoded": 958
+     },
+     {
+      "url": "/api/v1/insurers/BAOBAB/plans?page=0&size=100",
+      "bytes": 1129,
+      "decoded": 948
+     },
+     {
+      "url": "/assets/baobab-tarangire-small-QeuUzw3-.avif",
+      "bytes": 17429,
+      "decoded": 17225
+     }
+    ]
+   }
+  },
+  "policy-acacia-cold": {
+   "before": {
+    "times": {
+     "content": {
+      "median": 1629.199999999255,
+      "min": 1487.4000000003725,
+      "max": 2028.9000000003725,
+      "values": [
+       2013,
+       1629.199999999255,
+       1613.699999999255,
+       1503.2000000001863,
+       1609.300000000745,
+       2028.9000000003725,
+       1653.0999999996275,
+       1656.0999999996275,
+       1487.4000000003725
+      ]
+     },
+     "photo": {
+      "median": 1629.199999999255,
+      "min": 1487.4000000003725,
+      "max": 2028.9000000003725,
+      "values": [
+       2013,
+       1629.199999999255,
+       1613.699999999255,
+       1503.2000000001863,
+       1609.300000000745,
+       2028.9000000003725,
+       1653.0999999996275,
+       1656.0999999996275,
+       1487.4000000003725
+      ]
+     },
+     "complete": {
+      "median": 1681.3999999994412,
+      "min": 1503.6000000005588,
+      "max": 2083.5,
+      "values": [
+       2083.5,
+       1643.2999999998137,
+       1643.0999999996275,
+       1523.1000000005588,
+       1726.800000000745,
+       2063.4000000003725,
+       1736.2999999998137,
+       1681.3999999994412,
+       1503.6000000005588
+      ]
+     }
+    },
+    "cls": 0.035484670103457634,
+    "lcpOf": "ASIDE maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 92301,
+    "transferredRuns": [
+     92301,
+     92301,
+     92301,
+     92301,
+     92301,
+     92301,
+     92301,
+     92301,
+     92301
+    ],
+    "decoded": 186147,
+    "weight": {
+     "html": {
+      "transferred": 7448,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 41938,
+      "decoded": 108736
+     },
+     "css": {
+      "transferred": 6612,
+      "decoded": 25088
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 11554,
+      "decoded": 11350
+     },
+     "api": {
+      "transferred": 11865,
+      "decoded": 10505
+     }
+    },
+    "counts": {
+     "page": 9,
+     "api": 7
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7448,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-BVm_m2dr.js",
+      "bytes": 12693,
+      "decoded": 32386
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-LeMGwww2.js",
+      "bytes": 10842,
+      "decoded": 30949
+     },
+     {
+      "url": "/assets/dashboard-BK-bPAQS.js",
+      "bytes": 9955,
+      "decoded": 25418
+     },
+     {
+      "url": "/assets/dashboard-CtWJN4IO.css",
+      "bytes": 5277,
+      "decoded": 21771
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000001001",
+      "bytes": 4233,
+      "decoded": 4051
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/plans?page=0&size=100",
+      "bytes": 2022,
+      "decoded": 1840
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/payments?referenceId=00000000-0000-4000-8000-000000001001",
+      "bytes": 502,
+      "decoded": 321
+     }
+    ]
+   },
+   "after": {
+    "times": {
+     "content": {
+      "median": 1784.3999999994412,
+      "min": 1514.8999999994412,
+      "max": 2638.0999999996275,
+      "values": [
+       2348.2999999998137,
+       2638.0999999996275,
+       2128.7999999998137,
+       1784.3999999994412,
+       1956.7000000001863,
+       1699,
+       1622.5,
+       1514.8999999994412,
+       1641.4000000003725
+      ]
+     },
+     "photo": {
+      "median": 1784.3999999994412,
+      "min": 1514.8999999994412,
+      "max": 2638.0999999996275,
+      "values": [
+       2348.2999999998137,
+       2638.0999999996275,
+       2128.7999999998137,
+       1784.3999999994412,
+       1956.7000000001863,
+       1699,
+       1622.5,
+       1514.8999999994412,
+       1641.4000000003725
+      ]
+     },
+     "complete": {
+      "median": 1913.5999999996275,
+      "min": 1560.7000000001863,
+      "max": 2736.5999999996275,
+      "values": [
+       2416.5999999996275,
+       2736.5999999996275,
+       2184,
+       1913.5999999996275,
+       1991.6000000005588,
+       1760.9000000003725,
+       1666.2000000001863,
+       1560.7000000001863,
+       1715.5999999996275
+      ]
+     }
+    },
+    "cls": 0.035484670103457634,
+    "lcpOf": "ASIDE maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 94157,
+    "transferredRuns": [
+     94157,
+     94157,
+     94157,
+     94157,
+     94157,
+     94157,
+     94157,
+     94157,
+     94157
+    ],
+    "decoded": 193031,
+    "weight": {
+     "html": {
+      "transferred": 7447,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 44534,
+      "decoded": 115796
+     },
+     "css": {
+      "transferred": 6756,
+      "decoded": 25794
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 11554,
+      "decoded": 11350
+     },
+     "api": {
+      "transferred": 10982,
+      "decoded": 9623
+     }
+    },
+    "counts": {
+     "page": 9,
+     "api": 7
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7447,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-6cwaUrll.js",
+      "bytes": 12691,
+      "decoded": 32370
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-DuQcr3qU.js",
+      "bytes": 11081,
+      "decoded": 31418
+     },
+     {
+      "url": "/assets/dashboard-DRNX_saT.js",
+      "bytes": 12314,
+      "decoded": 32025
+     },
+     {
+      "url": "/assets/dashboard-BMSTcNo8.css",
+      "bytes": 5421,
+      "decoded": 22477
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000001001",
+      "bytes": 4233,
+      "decoded": 4051
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/payments?referenceId=00000000-0000-4000-8000-000000001001",
+      "bytes": 502,
+      "decoded": 321
+     },
+     {
+      "url": "/api/v1/insurers/ACACIA/plans?page=0&size=100",
+      "bytes": 1139,
+      "decoded": 958
+     }
+    ]
+   }
+  },
+  "policy-baobab-cold": {
+   "before": {
+    "times": {
+     "content": {
+      "median": 1621,
+      "min": 1507.2999999998137,
+      "max": 1786.5,
+      "values": [
+       1673.2000000001863,
+       1621,
+       1612.1000000005588,
+       1750.5999999996275,
+       1671.9000000003725,
+       1535.4000000003725,
+       1507.2999999998137,
+       1616.3999999994412,
+       1786.5
+      ]
+     },
+     "photo": {
+      "median": 1634.2000000001863,
+      "min": 1563.7999999998137,
+      "max": 1786.5,
+      "values": [
+       1673.2000000001863,
+       1628,
+       1627.5,
+       1778.0999999996275,
+       1671.9000000003725,
+       1577.5,
+       1563.7999999998137,
+       1634.2000000001863,
+       1786.5
+      ]
+     },
+     "complete": {
+      "median": 1673.8999999994412,
+      "min": 1580,
+      "max": 1827,
+      "values": [
+       1764.1000000005588,
+       1673.8999999994412,
+       1667.2000000001863,
+       1789.699999999255,
+       1754.0999999996275,
+       1611.2000000001863,
+       1580,
+       1649.0999999996275,
+       1827
+      ]
+     }
+    },
+    "cls": 0.035484670103457634,
+    "lcpOf": "ASIDE maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 109726,
+    "transferredRuns": [
+     109726,
+     109726,
+     109726,
+     109726,
+     109726,
+     109726,
+     109726,
+     109726,
+     109726
+    ],
+    "decoded": 203368,
+    "weight": {
+     "html": {
+      "transferred": 7448,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 41938,
+      "decoded": 108736
+     },
+     "css": {
+      "transferred": 6612,
+      "decoded": 25088
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 28983,
+      "decoded": 28575
+     },
+     "api": {
+      "transferred": 11861,
+      "decoded": 10501
+     }
+    },
+    "counts": {
+     "page": 10,
+     "api": 7
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7448,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-BVm_m2dr.js",
+      "bytes": 12693,
+      "decoded": 32386
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-LeMGwww2.js",
+      "bytes": 10842,
+      "decoded": 30949
+     },
+     {
+      "url": "/assets/dashboard-BK-bPAQS.js",
+      "bytes": 9955,
+      "decoded": 25418
+     },
+     {
+      "url": "/assets/dashboard-CtWJN4IO.css",
+      "bytes": 5277,
+      "decoded": 21771
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000002001",
+      "bytes": 4229,
+      "decoded": 4047
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/plans?page=0&size=100",
+      "bytes": 2022,
+      "decoded": 1840
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/payments?referenceId=00000000-0000-4000-8000-000000002001",
+      "bytes": 502,
+      "decoded": 321
+     },
+     {
+      "url": "/assets/baobab-tarangire-small-QeuUzw3-.avif",
+      "bytes": 17429,
+      "decoded": 17225
+     }
+    ]
+   },
+   "after": {
+    "times": {
+     "content": {
+      "median": 1788.2999999998137,
+      "min": 1609.1000000005588,
+      "max": 1936,
+      "values": [
+       1670.8999999994412,
+       1755.300000000745,
+       1788.2999999998137,
+       1637,
+       1840.699999999255,
+       1917.2000000001863,
+       1609.1000000005588,
+       1936,
+       1810.2999999998137
+      ]
+     },
+     "photo": {
+      "median": 1792.300000000745,
+      "min": 1663.2999999998137,
+      "max": 1936,
+      "values": [
+       1698.5,
+       1792.300000000745,
+       1788.2999999998137,
+       1663.2999999998137,
+       1840.699999999255,
+       1917.2000000001863,
+       1670.6000000005588,
+       1936,
+       1810.2999999998137
+      ]
+     },
+     "complete": {
+      "median": 1854,
+      "min": 1660.6000000005588,
+      "max": 2007.0999999996275,
+      "values": [
+       1731,
+       1828.2000000001863,
+       1854,
+       1704.5,
+       1932.5999999996275,
+       1966.4000000003725,
+       1660.6000000005588,
+       2007.0999999996275,
+       1889.8999999994412
+      ]
+     }
+    },
+    "cls": 0.035484670103457634,
+    "lcpOf": "ASIDE maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 111572,
+    "transferredRuns": [
+     111572,
+     111572,
+     111572,
+     111572,
+     111572,
+     111572,
+     111572,
+     111572,
+     111572
+    ],
+    "decoded": 210242,
+    "weight": {
+     "html": {
+      "transferred": 7447,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 44534,
+      "decoded": 115796
+     },
+     "css": {
+      "transferred": 6756,
+      "decoded": 25794
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 28983,
+      "decoded": 28575
+     },
+     "api": {
+      "transferred": 10968,
+      "decoded": 9609
+     }
+    },
+    "counts": {
+     "page": 10,
+     "api": 7
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7447,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-6cwaUrll.js",
+      "bytes": 12691,
+      "decoded": 32370
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-DuQcr3qU.js",
+      "bytes": 11081,
+      "decoded": 31418
+     },
+     {
+      "url": "/assets/dashboard-DRNX_saT.js",
+      "bytes": 12314,
+      "decoded": 32025
+     },
+     {
+      "url": "/assets/dashboard-BMSTcNo8.css",
+      "bytes": 5421,
+      "decoded": 22477
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000002001",
+      "bytes": 4229,
+      "decoded": 4047
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/payments?referenceId=00000000-0000-4000-8000-000000002001",
+      "bytes": 502,
+      "decoded": 321
+     },
+     {
+      "url": "/api/v1/insurers/BAOBAB/plans?page=0&size=100",
+      "bytes": 1129,
+      "decoded": 948
+     },
+     {
+      "url": "/assets/baobab-tarangire-small-QeuUzw3-.avif",
+      "bytes": 17429,
+      "decoded": 17225
+     }
+    ]
+   }
+  },
+  "overview-acacia-click": {
+   "before": {
+    "times": {
+     "content": {
+      "median": 794,
+      "min": 738.5999999996275,
+      "max": 912.6000000005588,
+      "values": [
+       812,
+       738.5999999996275,
+       741.0999999996275,
+       912.6000000005588,
+       780.5,
+       746.0999999996275,
+       794,
+       806.7000000001863,
+       906.0999999996275
+      ]
+     },
+     "photo": {
+      "median": 794,
+      "min": 738.5999999996275,
+      "max": 912.6000000005588,
+      "values": [
+       812,
+       738.5999999996275,
+       741.0999999996275,
+       912.6000000005588,
+       780.5,
+       746.0999999996275,
+       794,
+       806.7000000001863,
+       906.0999999996275
+      ]
+     },
+     "complete": {
+      "median": 866,
+      "min": 789.5,
+      "max": 1046,
+      "values": [
+       866,
+       808.7999999998137,
+       789.5,
+       1046,
+       851.9000000003725,
+       809.4000000003725,
+       869,
+       928.2999999998137,
+       1036.5999999996275
+      ]
+     },
+     "claimOpen": {
+      "median": 583.5,
+      "min": 552.8999999994412,
+      "max": 616.5999999996275,
+      "values": [
+       594.6000000005588,
+       575.7999999998137,
+       552.8999999994412,
+       583.5,
+       600.2000000001863,
+       563,
+       563.5999999996275,
+       595.7999999998137,
+       616.5999999996275
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "DIV maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 7,
+     "transferred": 24101
+    },
+    "transferred": 93720,
+    "transferredRuns": [
+     93720,
+     93720,
+     93720,
+     93720,
+     93720,
+     93720,
+     93720,
+     93720,
+     93720
+    ],
+    "decoded": 187384,
+    "weight": {
+     "html": {
+      "transferred": 7448,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 41938,
+      "decoded": 108736
+     },
+     "css": {
+      "transferred": 6612,
+      "decoded": 25088
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 11554,
+      "decoded": 11350
+     },
+     "api": {
+      "transferred": 13284,
+      "decoded": 11742
+     }
+    },
+    "counts": {
+     "page": 9,
+     "api": 8
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7448,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-BVm_m2dr.js",
+      "bytes": 12693,
+      "decoded": 32386
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-LeMGwww2.js",
+      "bytes": 10842,
+      "decoded": 30949
+     },
+     {
+      "url": "/assets/dashboard-BK-bPAQS.js",
+      "bytes": 9955,
+      "decoded": 25418
+     },
+     {
+      "url": "/assets/dashboard-CtWJN4IO.css",
+      "bytes": 5277,
+      "decoded": 21771
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies?page=0&size=100",
+      "bytes": 715,
+      "decoded": 534
+     },
+     {
+      "url": "/api/v1/payments/mine?page=0&size=100",
+      "bytes": 1206,
+      "decoded": 1024
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/plans?page=0&size=100",
+      "bytes": 2022,
+      "decoded": 1840
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000001001",
+      "bytes": 4233,
+      "decoded": 4051
+     }
+    ]
+   },
+   "after": {
+    "times": {
+     "content": {
+      "median": 809.5999999996275,
+      "min": 765.9000000003725,
+      "max": 897.1999999992549,
+      "values": [
+       810.5999999996275,
+       875.3999999994412,
+       796.4000000003725,
+       809.5999999996275,
+       803,
+       886.5,
+       897.1999999992549,
+       765.9000000003725,
+       796.6000000005588
+      ]
+     },
+     "photo": {
+      "median": 809.5999999996275,
+      "min": 765.9000000003725,
+      "max": 897.1999999992549,
+      "values": [
+       810.5999999996275,
+       875.3999999994412,
+       796.4000000003725,
+       809.5999999996275,
+       803,
+       886.5,
+       897.1999999992549,
+       765.9000000003725,
+       796.6000000005588
+      ]
+     },
+     "complete": {
+      "median": 923.1000000005588,
+      "min": 872.9000000003725,
+      "max": 1008.8999999994412,
+      "values": [
+       891.5999999996275,
+       959.1999999992549,
+       877,
+       923.2999999998137,
+       923.1000000005588,
+       1008.8999999994412,
+       970.7999999998137,
+       872.9000000003725,
+       875.8000000007451
+      ]
+     },
+     "claimOpen": {
+      "median": 605.0999999996275,
+      "min": 567.5,
+      "max": 649.4000000003725,
+      "values": [
+       605.0999999996275,
+       588.5,
+       567.5,
+       649.4000000003725,
+       645.2999999998137,
+       643,
+       572.2999999998137,
+       595.7999999998137,
+       605.3000000007451
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "DIV maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 7,
+     "transferred": 24470
+    },
+    "transferred": 96705,
+    "transferredRuns": [
+     96705,
+     96705,
+     96705,
+     96705,
+     96705,
+     96705,
+     96705,
+     96705,
+     96705
+    ],
+    "decoded": 195216,
+    "weight": {
+     "html": {
+      "transferred": 7447,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 44534,
+      "decoded": 115796
+     },
+     "css": {
+      "transferred": 6756,
+      "decoded": 25794
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 11554,
+      "decoded": 11350
+     },
+     "api": {
+      "transferred": 13530,
+      "decoded": 11808
+     }
+    },
+    "counts": {
+     "page": 9,
+     "api": 9
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7447,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-6cwaUrll.js",
+      "bytes": 12691,
+      "decoded": 32370
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-DuQcr3qU.js",
+      "bytes": 11081,
+      "decoded": 31418
+     },
+     {
+      "url": "/assets/dashboard-DRNX_saT.js",
+      "bytes": 12314,
+      "decoded": 32025
+     },
+     {
+      "url": "/assets/dashboard-BMSTcNo8.css",
+      "bytes": 5421,
+      "decoded": 22477
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies?page=0&size=100",
+      "bytes": 715,
+      "decoded": 534
+     },
+     {
+      "url": "/api/v1/payments/mine?page=0&size=100",
+      "bytes": 1206,
+      "decoded": 1024
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000001001",
+      "bytes": 4233,
+      "decoded": 4051
+     },
+     {
+      "url": "/api/v1/insurers/ACACIA/plans?page=0&size=100",
+      "bytes": 1139,
+      "decoded": 958
+     },
+     {
+      "url": "/api/v1/insurers/BAOBAB/plans?page=0&size=100",
+      "bytes": 1129,
+      "decoded": 948
+     }
+    ]
+   }
+  },
+  "overview-baobab-click": {
+   "before": {
+    "times": {
+     "content": {
+      "median": 830.5,
+      "min": 747.6000000005588,
+      "max": 962.9000000003725,
+      "values": [
+       910.6999999992549,
+       805.2000000001863,
+       830.5,
+       758.0999999996275,
+       962.9000000003725,
+       892,
+       779.3000000007451,
+       845,
+       747.6000000005588
+      ]
+     },
+     "photo": {
+      "median": 830.5,
+      "min": 802.5,
+      "max": 962.9000000003725,
+      "values": [
+       910.6999999992549,
+       818.5999999996275,
+       830.5,
+       802.5,
+       962.9000000003725,
+       892,
+       828.5,
+       845,
+       806
+      ]
+     },
+     "complete": {
+      "median": 910.2999999998137,
+      "min": 817.1999999992549,
+      "max": 1112.300000000745,
+      "values": [
+       1035.7999999998137,
+       910.2999999998137,
+       900.2999999998137,
+       817.1999999992549,
+       1112.300000000745,
+       995,
+       826.6000000005588,
+       921.6000000005588,
+       846.2999999998137
+      ]
+     },
+     "plansOpen": {
+      "median": 99.79999999981374,
+      "min": 66.30000000074506,
+      "max": 122.79999999981374,
+      "values": [
+       120.20000000018626,
+       66.30000000074506,
+       122.79999999981374,
+       99.79999999981374,
+       113.1000000005588,
+       103.5,
+       74.3999999994412,
+       86,
+       81.69999999925494
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "DIV baobab-tarangire-small-QeuUzw3-.avif",
+    "afterClick": {
+     "requests": 2,
+     "transferred": 5328
+    },
+    "transferred": 111146,
+    "transferredRuns": [
+     111146,
+     111146,
+     111146,
+     111146,
+     111146,
+     111146,
+     111146,
+     111146,
+     111146
+    ],
+    "decoded": 204606,
+    "weight": {
+     "html": {
+      "transferred": 7448,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 41938,
+      "decoded": 108736
+     },
+     "css": {
+      "transferred": 6612,
+      "decoded": 25088
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 28983,
+      "decoded": 28575
+     },
+     "api": {
+      "transferred": 13281,
+      "decoded": 11739
+     }
+    },
+    "counts": {
+     "page": 10,
+     "api": 8
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7448,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-BVm_m2dr.js",
+      "bytes": 12693,
+      "decoded": 32386
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-LeMGwww2.js",
+      "bytes": 10842,
+      "decoded": 30949
+     },
+     {
+      "url": "/assets/dashboard-BK-bPAQS.js",
+      "bytes": 9955,
+      "decoded": 25418
+     },
+     {
+      "url": "/assets/dashboard-CtWJN4IO.css",
+      "bytes": 5277,
+      "decoded": 21771
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies?page=0&size=100",
+      "bytes": 716,
+      "decoded": 535
+     },
+     {
+      "url": "/api/v1/payments/mine?page=0&size=100",
+      "bytes": 1206,
+      "decoded": 1024
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/plans?page=0&size=100",
+      "bytes": 2022,
+      "decoded": 1840
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000002001",
+      "bytes": 4229,
+      "decoded": 4047
+     },
+     {
+      "url": "/assets/baobab-tarangire-small-QeuUzw3-.avif",
+      "bytes": 17429,
+      "decoded": 17225
+     }
+    ]
+   },
+   "after": {
+    "times": {
+     "content": {
+      "median": 813.2999999998137,
+      "min": 716.4000000003725,
+      "max": 958.7000000001863,
+      "values": [
+       768.5,
+       803.7000000001863,
+       858.2999999998137,
+       958.7000000001863,
+       939.0999999996275,
+       927.2000000001863,
+       813.2999999998137,
+       803.9000000003725,
+       716.4000000003725
+      ]
+     },
+     "photo": {
+      "median": 849.7000000001863,
+      "min": 817.3000000007451,
+      "max": 958.7000000001863,
+      "values": [
+       826,
+       835.5,
+       860.4000000003725,
+       958.7000000001863,
+       939.0999999996275,
+       927.2000000001863,
+       823.6000000005588,
+       849.7000000001863,
+       817.3000000007451
+      ]
+     },
+     "complete": {
+      "median": 896.4000000003725,
+      "min": 806.7000000001863,
+      "max": 1117.7000000001863,
+      "values": [
+       842.5,
+       863.2000000001863,
+       929.2000000001863,
+       1117.7000000001863,
+       1086.0999999996275,
+       1037.9000000003725,
+       896.4000000003725,
+       885.7999999998137,
+       806.7000000001863
+      ]
+     },
+     "plansOpen": {
+      "median": 269.1000000005588,
+      "min": 238.3999999994412,
+      "max": 287,
+      "values": [
+       287,
+       261.8999999994412,
+       258.6000000005588,
+       283.5,
+       279.5,
+       269.1000000005588,
+       255.80000000074506,
+       273,
+       238.3999999994412
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "DIV baobab-tarangire-small-QeuUzw3-.avif",
+    "afterClick": {
+     "requests": 3,
+     "transferred": 7350
+    },
+    "transferred": 114131,
+    "transferredRuns": [
+     114131,
+     114131,
+     114131,
+     114131,
+     114131,
+     114131,
+     114131,
+     114131,
+     114131
+    ],
+    "decoded": 212438,
+    "weight": {
+     "html": {
+      "transferred": 7447,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 44534,
+      "decoded": 115796
+     },
+     "css": {
+      "transferred": 6756,
+      "decoded": 25794
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 28983,
+      "decoded": 28575
+     },
+     "api": {
+      "transferred": 13527,
+      "decoded": 11805
+     }
+    },
+    "counts": {
+     "page": 10,
+     "api": 9
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7447,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-6cwaUrll.js",
+      "bytes": 12691,
+      "decoded": 32370
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-DuQcr3qU.js",
+      "bytes": 11081,
+      "decoded": 31418
+     },
+     {
+      "url": "/assets/dashboard-DRNX_saT.js",
+      "bytes": 12314,
+      "decoded": 32025
+     },
+     {
+      "url": "/assets/dashboard-BMSTcNo8.css",
+      "bytes": 5421,
+      "decoded": 22477
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies?page=0&size=100",
+      "bytes": 716,
+      "decoded": 535
+     },
+     {
+      "url": "/api/v1/payments/mine?page=0&size=100",
+      "bytes": 1206,
+      "decoded": 1024
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000002001",
+      "bytes": 4229,
+      "decoded": 4047
+     },
+     {
+      "url": "/api/v1/insurers/ACACIA/plans?page=0&size=100",
+      "bytes": 1139,
+      "decoded": 958
+     },
+     {
+      "url": "/api/v1/insurers/BAOBAB/plans?page=0&size=100",
+      "bytes": 1129,
+      "decoded": 948
+     },
+     {
+      "url": "/assets/baobab-tarangire-small-QeuUzw3-.avif",
+      "bytes": 17429,
+      "decoded": 17225
+     }
+    ]
+   }
+  },
+  "policy-acacia-click": {
+   "before": {
+    "times": {
+     "content": {
+      "median": 797.5,
+      "min": 731.7000000001863,
+      "max": 917.8999999994412,
+      "values": [
+       731.7000000001863,
+       756.5,
+       917.8999999994412,
+       839.2999999998137,
+       786.8999999994412,
+       864.2999999998137,
+       797.5,
+       887.3000000007451,
+       786.7000000001863
+      ]
+     },
+     "photo": {
+      "median": 797.5,
+      "min": 731.7000000001863,
+      "max": 917.8999999994412,
+      "values": [
+       731.7000000001863,
+       756.5,
+       917.8999999994412,
+       839.2999999998137,
+       786.8999999994412,
+       864.2999999998137,
+       797.5,
+       887.3000000007451,
+       786.7000000001863
+      ]
+     },
+     "complete": {
+      "median": 872.1999999992549,
+      "min": 763.0999999996275,
+      "max": 1007.2000000001863,
+      "values": [
+       763.0999999996275,
+       810.4000000003725,
+       1007.2000000001863,
+       875.5,
+       872.1999999992549,
+       884.2999999998137,
+       830,
+       917.7000000001863,
+       804.5
+      ]
+     }
+    },
+    "cls": 0.035484670103457634,
+    "lcpOf": "ASIDE maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 92301,
+    "transferredRuns": [
+     92301,
+     92301,
+     92301,
+     92301,
+     92301,
+     92301,
+     92301,
+     92301,
+     92301
+    ],
+    "decoded": 186147,
+    "weight": {
+     "html": {
+      "transferred": 7448,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 41938,
+      "decoded": 108736
+     },
+     "css": {
+      "transferred": 6612,
+      "decoded": 25088
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 11554,
+      "decoded": 11350
+     },
+     "api": {
+      "transferred": 11865,
+      "decoded": 10505
+     }
+    },
+    "counts": {
+     "page": 9,
+     "api": 7
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7448,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-BVm_m2dr.js",
+      "bytes": 12693,
+      "decoded": 32386
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-LeMGwww2.js",
+      "bytes": 10842,
+      "decoded": 30949
+     },
+     {
+      "url": "/assets/dashboard-BK-bPAQS.js",
+      "bytes": 9955,
+      "decoded": 25418
+     },
+     {
+      "url": "/assets/dashboard-CtWJN4IO.css",
+      "bytes": 5277,
+      "decoded": 21771
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000001001",
+      "bytes": 4233,
+      "decoded": 4051
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/plans?page=0&size=100",
+      "bytes": 2022,
+      "decoded": 1840
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/payments?referenceId=00000000-0000-4000-8000-000000001001",
+      "bytes": 502,
+      "decoded": 321
+     }
+    ]
+   },
+   "after": {
+    "times": {
+     "content": {
+      "median": 827.9000000003725,
+      "min": 703.5,
+      "max": 1056.9000000003725,
+      "values": [
+       728.2000000001863,
+       974,
+       936.0999999996275,
+       833.3999999994412,
+       827.9000000003725,
+       1056.9000000003725,
+       785.7999999998137,
+       815.3999999994412,
+       703.5
+      ]
+     },
+     "photo": {
+      "median": 827.9000000003725,
+      "min": 703.5,
+      "max": 1056.9000000003725,
+      "values": [
+       728.2000000001863,
+       974,
+       936.0999999996275,
+       833.3999999994412,
+       827.9000000003725,
+       1056.9000000003725,
+       785.7999999998137,
+       815.3999999994412,
+       703.5
+      ]
+     },
+     "complete": {
+      "median": 865.4000000003725,
+      "min": 748,
+      "max": 1137,
+      "values": [
+       793.0999999996275,
+       1034.8999999994412,
+       980.3999999994412,
+       881.8999999994412,
+       865.4000000003725,
+       1137,
+       817.5,
+       863,
+       748
+      ]
+     }
+    },
+    "cls": 0.035484670103457634,
+    "lcpOf": "ASIDE maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 94157,
+    "transferredRuns": [
+     94157,
+     94157,
+     94157,
+     94157,
+     94157,
+     94157,
+     94157,
+     94157,
+     94157
+    ],
+    "decoded": 193031,
+    "weight": {
+     "html": {
+      "transferred": 7447,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 44534,
+      "decoded": 115796
+     },
+     "css": {
+      "transferred": 6756,
+      "decoded": 25794
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 11554,
+      "decoded": 11350
+     },
+     "api": {
+      "transferred": 10982,
+      "decoded": 9623
+     }
+    },
+    "counts": {
+     "page": 9,
+     "api": 7
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7447,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-6cwaUrll.js",
+      "bytes": 12691,
+      "decoded": 32370
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-DuQcr3qU.js",
+      "bytes": 11081,
+      "decoded": 31418
+     },
+     {
+      "url": "/assets/dashboard-DRNX_saT.js",
+      "bytes": 12314,
+      "decoded": 32025
+     },
+     {
+      "url": "/assets/dashboard-BMSTcNo8.css",
+      "bytes": 5421,
+      "decoded": 22477
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000001001",
+      "bytes": 4233,
+      "decoded": 4051
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/payments?referenceId=00000000-0000-4000-8000-000000001001",
+      "bytes": 502,
+      "decoded": 321
+     },
+     {
+      "url": "/api/v1/insurers/ACACIA/plans?page=0&size=100",
+      "bytes": 1139,
+      "decoded": 958
+     }
+    ]
+   }
+  },
+  "policy-baobab-click": {
+   "before": {
+    "times": {
+     "content": {
+      "median": 744.4000000003725,
+      "min": 723.1999999992549,
+      "max": 951.1999999992549,
+      "values": [
+       774.8999999994412,
+       779,
+       951.1999999992549,
+       801.0999999996275,
+       744.4000000003725,
+       726.6999999992549,
+       738.0999999996275,
+       723.1999999992549,
+       743.2999999998137
+      ]
+     },
+     "photo": {
+      "median": 819.8999999994412,
+      "min": 804.8999999994412,
+      "max": 951.1999999992549,
+      "values": [
+       819.8999999994412,
+       832.4000000003725,
+       951.1999999992549,
+       845.7999999998137,
+       808.5,
+       818.1999999992549,
+       821.2999999998137,
+       804.8999999994412,
+       808.9000000003725
+      ]
+     },
+     "complete": {
+      "median": 764.9000000003725,
+      "min": 746.5,
+      "max": 981,
+      "values": [
+       797.5999999996275,
+       808,
+       981,
+       823.2000000001863,
+       763.2999999998137,
+       750.1999999992549,
+       755.8999999994412,
+       746.5,
+       764.9000000003725
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "ASIDE maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 109726,
+    "transferredRuns": [
+     109726,
+     109726,
+     109726,
+     109726,
+     109726,
+     109726,
+     109726,
+     109726,
+     109726
+    ],
+    "decoded": 203368,
+    "weight": {
+     "html": {
+      "transferred": 7448,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 41938,
+      "decoded": 108736
+     },
+     "css": {
+      "transferred": 6612,
+      "decoded": 25088
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 28983,
+      "decoded": 28575
+     },
+     "api": {
+      "transferred": 11861,
+      "decoded": 10501
+     }
+    },
+    "counts": {
+     "page": 10,
+     "api": 7
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7448,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-BVm_m2dr.js",
+      "bytes": 12693,
+      "decoded": 32386
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-LeMGwww2.js",
+      "bytes": 10842,
+      "decoded": 30949
+     },
+     {
+      "url": "/assets/dashboard-BK-bPAQS.js",
+      "bytes": 9955,
+      "decoded": 25418
+     },
+     {
+      "url": "/assets/dashboard-CtWJN4IO.css",
+      "bytes": 5277,
+      "decoded": 21771
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000002001",
+      "bytes": 4229,
+      "decoded": 4047
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/plans?page=0&size=100",
+      "bytes": 2022,
+      "decoded": 1840
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/payments?referenceId=00000000-0000-4000-8000-000000002001",
+      "bytes": 502,
+      "decoded": 321
+     },
+     {
+      "url": "/assets/baobab-tarangire-small-QeuUzw3-.avif",
+      "bytes": 17429,
+      "decoded": 17225
+     }
+    ]
+   },
+   "after": {
+    "times": {
+     "content": {
+      "median": 737.2000000001863,
+      "min": 697.4000000003725,
+      "max": 783.5,
+      "values": [
+       783.5,
+       748.1999999992549,
+       701.2999999998137,
+       737.2000000001863,
+       697.4000000003725,
+       703.2000000001863,
+       704.4000000003725,
+       763.7000000001863,
+       740
+      ]
+     },
+     "photo": {
+      "median": 823.9000000003725,
+      "min": 784,
+      "max": 852.7000000001863,
+      "values": [
+       841.2999999998137,
+       830.6999999992549,
+       820.8999999994412,
+       823.9000000003725,
+       822.9000000003725,
+       784,
+       814.5,
+       828.7000000001863,
+       852.7000000001863
+      ]
+     },
+     "complete": {
+      "median": 778.3000000007451,
+      "min": 747.6000000005588,
+      "max": 828.6000000005588,
+      "values": [
+       828.6000000005588,
+       783.8999999994412,
+       763.5,
+       778.3000000007451,
+       759.9000000003725,
+       747.6000000005588,
+       755.9000000003725,
+       809.5,
+       793
+      ]
+     }
+    },
+    "cls": 0.035484670103457634,
+    "lcpOf": "ASIDE maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 111572,
+    "transferredRuns": [
+     111572,
+     111572,
+     111572,
+     111572,
+     111572,
+     111572,
+     111572,
+     111572,
+     111572
+    ],
+    "decoded": 210242,
+    "weight": {
+     "html": {
+      "transferred": 7447,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 44534,
+      "decoded": 115796
+     },
+     "css": {
+      "transferred": 6756,
+      "decoded": 25794
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 28983,
+      "decoded": 28575
+     },
+     "api": {
+      "transferred": 10968,
+      "decoded": 9609
+     }
+    },
+    "counts": {
+     "page": 10,
+     "api": 7
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7447,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-6cwaUrll.js",
+      "bytes": 12691,
+      "decoded": 32370
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-DuQcr3qU.js",
+      "bytes": 11081,
+      "decoded": 31418
+     },
+     {
+      "url": "/assets/dashboard-DRNX_saT.js",
+      "bytes": 12314,
+      "decoded": 32025
+     },
+     {
+      "url": "/assets/dashboard-BMSTcNo8.css",
+      "bytes": 5421,
+      "decoded": 22477
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 923,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000002001",
+      "bytes": 4229,
+      "decoded": 4047
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/payments?referenceId=00000000-0000-4000-8000-000000002001",
+      "bytes": 502,
+      "decoded": 321
+     },
+     {
+      "url": "/api/v1/insurers/BAOBAB/plans?page=0&size=100",
+      "bytes": 1129,
+      "decoded": 948
+     },
+     {
+      "url": "/assets/baobab-tarangire-small-QeuUzw3-.avif",
+      "bytes": 17429,
+      "decoded": 17225
+     }
+    ]
+   }
+  },
+  "overview-acacia-reload": {
+   "before": {
+    "times": {
+     "content": {
+      "median": 828.1999999992549,
+      "min": 767.7000000001863,
+      "max": 872.5,
+      "values": [
+       791.5,
+       815.7000000001863,
+       767.7000000001863,
+       872.5,
+       828.1999999992549,
+       845.0999999996275,
+       861.2999999998137,
+       843.2999999998137,
+       821.0999999996275
+      ]
+     },
+     "photo": {
+      "median": 828.1999999992549,
+      "min": 767.7000000001863,
+      "max": 872.5,
+      "values": [
+       791.5,
+       815.7000000001863,
+       767.7000000001863,
+       872.5,
+       828.1999999992549,
+       845.0999999996275,
+       861.2999999998137,
+       843.2999999998137,
+       821.0999999996275
+      ]
+     },
+     "complete": {
+      "median": 950.5999999996275,
+      "min": 908.2999999998137,
+      "max": 980.5999999996275,
+      "values": [
+       923.6000000005588,
+       916.3000000007451,
+       908.2999999998137,
+       976.2000000001863,
+       962.8999999994412,
+       950.5999999996275,
+       980.5999999996275,
+       979.2000000001863,
+       934.5999999996275
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "DIV maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 20642,
+    "transferredRuns": [
+     20642,
+     20642,
+     20642,
+     20642,
+     20642,
+     20642,
+     20642,
+     20642,
+     20642
+    ],
+    "decoded": 29530,
+    "weight": {
+     "html": {
+      "transferred": 7448,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 0,
+      "decoded": 0
+     },
+     "css": {
+      "transferred": 0,
+      "decoded": 0
+     },
+     "font": {
+      "transferred": 0,
+      "decoded": 0
+     },
+     "image": {
+      "transferred": 0,
+      "decoded": 0
+     },
+     "api": {
+      "transferred": 13194,
+      "decoded": 11742
+     }
+    },
+    "counts": {
+     "page": 1,
+     "api": 8
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7448,
+      "decoded": 17788
+     },
+     {
+      "url": "/api/v1/auth/session/refresh",
+      "bytes": 833,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies?page=0&size=100",
+      "bytes": 715,
+      "decoded": 534
+     },
+     {
+      "url": "/api/v1/payments/mine?page=0&size=100",
+      "bytes": 1206,
+      "decoded": 1024
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/plans?page=0&size=100",
+      "bytes": 2022,
+      "decoded": 1840
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000001001",
+      "bytes": 4233,
+      "decoded": 4051
+     }
+    ]
+   },
+   "after": {
+    "times": {
+     "content": {
+      "median": 819.8999999994412,
+      "min": 750.3000000007451,
+      "max": 863.9000000003725,
+      "values": [
+       750.3000000007451,
+       828.5999999996275,
+       774.4000000003725,
+       819.8999999994412,
+       814.4000000003725,
+       863.9000000003725,
+       853.9000000003725,
+       862.7000000001863,
+       813
+      ]
+     },
+     "photo": {
+      "median": 819.8999999994412,
+      "min": 750.3000000007451,
+      "max": 863.9000000003725,
+      "values": [
+       750.3000000007451,
+       828.5999999996275,
+       774.4000000003725,
+       819.8999999994412,
+       814.4000000003725,
+       863.9000000003725,
+       853.9000000003725,
+       862.7000000001863,
+       813
+      ]
+     },
+     "complete": {
+      "median": 960.8999999994412,
+      "min": 908.2000000001863,
+      "max": 1000.7999999998137,
+      "values": [
+       908.2000000001863,
+       960.8999999994412,
+       932.4000000003725,
+       958.5999999996275,
+       962.7000000001863,
+       1000.7999999998137,
+       993.4000000003725,
+       998.8999999994412,
+       955.2000000001863
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "DIV maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 0,
+     "transferred": 0
+    },
+    "transferred": 20887,
+    "transferredRuns": [
+     20887,
+     20887,
+     20887,
+     20887,
+     20887,
+     20887,
+     20887,
+     20887,
+     20887
+    ],
+    "decoded": 29596,
+    "weight": {
+     "html": {
+      "transferred": 7447,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 0,
+      "decoded": 0
+     },
+     "css": {
+      "transferred": 0,
+      "decoded": 0
+     },
+     "font": {
+      "transferred": 0,
+      "decoded": 0
+     },
+     "image": {
+      "transferred": 0,
+      "decoded": 0
+     },
+     "api": {
+      "transferred": 13440,
+      "decoded": 11808
+     }
+    },
+    "counts": {
+     "page": 1,
+     "api": 9
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7447,
+      "decoded": 17788
+     },
+     {
+      "url": "/api/v1/auth/session/refresh",
+      "bytes": 833,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies?page=0&size=100",
+      "bytes": 715,
+      "decoded": 534
+     },
+     {
+      "url": "/api/v1/payments/mine?page=0&size=100",
+      "bytes": 1206,
+      "decoded": 1024
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 3409,
+      "decoded": 3227
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 333,
+      "decoded": 152
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000001001",
+      "bytes": 4233,
+      "decoded": 4051
+     },
+     {
+      "url": "/api/v1/insurers/ACACIA/plans?page=0&size=100",
+      "bytes": 1139,
+      "decoded": 958
+     },
+     {
+      "url": "/api/v1/insurers/BAOBAB/plans?page=0&size=100",
+      "bytes": 1129,
+      "decoded": 948
+     }
+    ]
+   }
+  },
+  "overview-large-cold": {
+   "before": {
+    "times": {
+     "content": {
+      "median": 1461.9000000003725,
+      "min": 1376,
+      "max": 1526.2999999998137,
+      "values": [
+       1404.8999999994412,
+       1526.2999999998137,
+       1461.9000000003725,
+       1451.2000000001863,
+       1481.2999999998137,
+       1466.800000000745,
+       1487.2000000001863,
+       1412.2999999998137,
+       1376
+      ]
+     },
+     "photo": {
+      "median": 1461.9000000003725,
+      "min": 1376,
+      "max": 1526.2999999998137,
+      "values": [
+       1404.8999999994412,
+       1526.2999999998137,
+       1461.9000000003725,
+       1451.2000000001863,
+       1481.2999999998137,
+       1466.800000000745,
+       1487.2000000001863,
+       1412.2999999998137,
+       1376
+      ]
+     },
+     "complete": {
+      "median": 4640.600000000559,
+      "min": 4579.5,
+      "max": 4679.0999999996275,
+      "values": [
+       4609.5999999996275,
+       4661.200000000186,
+       4639.200000000186,
+       4648.700000000186,
+       4679.0999999996275,
+       4640.600000000559,
+       4654.799999999814,
+       4636.0999999996275,
+       4579.5
+      ]
+     },
+     "plansOpen": {
+      "median": 1596.199999999255,
+      "min": 1287.2999999998137,
+      "max": 2287.2999999998137,
+      "values": [
+       1605.0999999996275,
+       1596.199999999255,
+       1541,
+       1615,
+       2287.2999999998137,
+       1958.1000000005588,
+       1517.7999999998137,
+       1310.7999999998137,
+       1287.2999999998137
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "DIV maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 2,
+     "transferred": 5328
+    },
+    "transferred": 738202,
+    "transferredRuns": [
+     738202,
+     738202,
+     738202,
+     738202,
+     738202,
+     738202,
+     738202,
+     738202,
+     738202
+    ],
+    "decoded": 830400,
+    "weight": {
+     "html": {
+      "transferred": 7448,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 41938,
+      "decoded": 108736
+     },
+     "css": {
+      "transferred": 6612,
+      "decoded": 25088
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 11554,
+      "decoded": 11350
+     },
+     "api": {
+      "transferred": 657766,
+      "decoded": 654758
+     }
+    },
+    "counts": {
+     "page": 9,
+     "api": 16
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7448,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-BVm_m2dr.js",
+      "bytes": 12693,
+      "decoded": 32386
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-LeMGwww2.js",
+      "bytes": 10842,
+      "decoded": 30949
+     },
+     {
+      "url": "/assets/dashboard-BK-bPAQS.js",
+      "bytes": 9955,
+      "decoded": 25418
+     },
+     {
+      "url": "/assets/dashboard-CtWJN4IO.css",
+      "bytes": 5277,
+      "decoded": 21771
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 922,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies?page=0&size=100",
+      "bytes": 715,
+      "decoded": 534
+     },
+     {
+      "url": "/api/v1/payments/mine?page=0&size=100",
+      "bytes": 31958,
+      "decoded": 31775
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 79276,
+      "decoded": 79093
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/plans?page=0&size=100",
+      "bytes": 44387,
+      "decoded": 44204
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 332,
+      "decoded": 151
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000003001",
+      "bytes": 4233,
+      "decoded": 4051
+     },
+     {
+      "url": "/api/v1/plans?page=1&size=100",
+      "bytes": 44593,
+      "decoded": 44410
+     },
+     {
+      "url": "/api/v1/claims?page=1&size=100",
+      "bytes": 79276,
+      "decoded": 79093
+     },
+     {
+      "url": "/api/v1/plans?page=2&size=100",
+      "bytes": 44601,
+      "decoded": 44418
+     },
+     {
+      "url": "/api/v1/claims?page=2&size=100",
+      "bytes": 79276,
+      "decoded": 79093
+     },
+     {
+      "url": "/api/v1/plans?page=3&size=100",
+      "bytes": 44601,
+      "decoded": 44418
+     },
+     {
+      "url": "/api/v1/plans?page=4&size=100",
+      "bytes": 44601,
+      "decoded": 44418
+     },
+     {
+      "url": "/api/v1/claims?page=3&size=100",
+      "bytes": 79276,
+      "decoded": 79093
+     },
+     {
+      "url": "/api/v1/claims?page=4&size=100",
+      "bytes": 79276,
+      "decoded": 79093
+     }
+    ]
+   },
+   "after": {
+    "times": {
+     "content": {
+      "median": 1457.8999999994412,
+      "min": 1412.5999999996275,
+      "max": 1926.3999999994412,
+      "values": [
+       1435.9000000003725,
+       1480.4000000003725,
+       1457.8999999994412,
+       1472,
+       1926.3999999994412,
+       1478.4000000003725,
+       1412.5999999996275,
+       1436.6000000005588,
+       1439
+      ]
+     },
+     "photo": {
+      "median": 1457.8999999994412,
+      "min": 1412.5999999996275,
+      "max": 1926.3999999994412,
+      "values": [
+       1435.9000000003725,
+       1480.4000000003725,
+       1457.8999999994412,
+       1472,
+       1926.3999999994412,
+       1478.4000000003725,
+       1412.5999999996275,
+       1436.6000000005588,
+       1439
+      ]
+     },
+     "complete": {
+      "median": 1758.2999999998137,
+      "min": 1718,
+      "max": 2122.5999999996275,
+      "values": [
+       1736.7000000001863,
+       1773.1000000005588,
+       1771.0999999996275,
+       1766.5999999996275,
+       2122.5999999996275,
+       1758.2999999998137,
+       1718,
+       1750.2999999998137,
+       1731.800000000745
+      ]
+     },
+     "plansOpen": {
+      "median": 3686,
+      "min": 2957,
+      "max": 4257.399999999441,
+      "values": [
+       3576.600000000559,
+       3686,
+       3875.5,
+       3519.2000000001863,
+       4022.2000000001863,
+       4004.5,
+       4257.399999999441,
+       3243,
+       2957
+      ]
+     }
+    },
+    "cls": 0,
+    "lcpOf": "DIV maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 7,
+     "transferred": 228111
+    },
+    "transferred": 203322,
+    "transferredRuns": [
+     203322,
+     203322,
+     203322,
+     203322,
+     203322,
+     203322,
+     203322,
+     203322,
+     203322
+    ],
+    "decoded": 301832,
+    "weight": {
+     "html": {
+      "transferred": 7447,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 44534,
+      "decoded": 115796
+     },
+     "css": {
+      "transferred": 6756,
+      "decoded": 25794
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 11554,
+      "decoded": 11350
+     },
+     "api": {
+      "transferred": 120147,
+      "decoded": 118424
+     }
+    },
+    "counts": {
+     "page": 9,
+     "api": 9
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7447,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-6cwaUrll.js",
+      "bytes": 12691,
+      "decoded": 32370
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-DuQcr3qU.js",
+      "bytes": 11081,
+      "decoded": 31418
+     },
+     {
+      "url": "/assets/dashboard-DRNX_saT.js",
+      "bytes": 12314,
+      "decoded": 32025
+     },
+     {
+      "url": "/assets/dashboard-BMSTcNo8.css",
+      "bytes": 5421,
+      "decoded": 22477
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 922,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/policies?page=0&size=100",
+      "bytes": 715,
+      "decoded": 534
+     },
+     {
+      "url": "/api/v1/payments/mine?page=0&size=100",
+      "bytes": 31958,
+      "decoded": 31775
+     },
+     {
+      "url": "/api/v1/claims?page=0&size=100",
+      "bytes": 79276,
+      "decoded": 79093
+     },
+     {
+      "url": "/api/v1/insurers?page=0&size=100",
+      "bytes": 443,
+      "decoded": 262
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 332,
+      "decoded": 151
+     },
+     {
+      "url": "/api/v1/policies/00000000-0000-4000-8000-000000003001",
+      "bytes": 4233,
+      "decoded": 4051
+     },
+     {
+      "url": "/api/v1/insurers/ACACIA/plans?page=0&size=100",
+      "bytes": 1139,
+      "decoded": 958
+     },
+     {
+      "url": "/api/v1/insurers/BAOBAB/plans?page=0&size=100",
+      "bytes": 1129,
+      "decoded": 948
+     }
+    ]
+   }
+  },
+  "payments-large-cold": {
+   "before": {
+    "times": {
+     "content": {
+      "median": 1607.5,
+      "min": 1537.0999999996275,
+      "max": 1710.2000000001863,
+      "values": [
+       1537.0999999996275,
+       1643.5999999996275,
+       1605.0999999996275,
+       1591,
+       1682.5999999996275,
+       1583.0999999996275,
+       1607.5,
+       1671.8999999994412,
+       1710.2000000001863
+      ]
+     },
+     "complete": {
+      "median": 1609.1000000005588,
+      "min": 1539.5,
+      "max": 1711.5999999996275,
+      "values": [
+       1539.5,
+       1645.5,
+       1606.5,
+       1594.1000000005588,
+       1683.9000000003725,
+       1584.5999999996275,
+       1609.1000000005588,
+       1674.0999999996275,
+       1711.5999999996275
+      ]
+     },
+     "morePayments": {
+      "median": 455.3999999994412,
+      "min": 422.40000000037253,
+      "max": 507.3999999994412,
+      "values": [
+       422.40000000037253,
+       491.59999999962747,
+       470,
+       456.8999999994412,
+       435,
+       441.90000000037253,
+       451.79999999981374,
+       455.3999999994412,
+       507.3999999994412
+      ]
+     }
+    },
+    "cls": 0.035484670103457634,
+    "lcpOf": "ASIDE maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 1,
+     "transferred": 31951
+    },
+    "transferred": 113648,
+    "transferredRuns": [
+     113648,
+     113648,
+     113648,
+     113648,
+     113648,
+     113648,
+     113648,
+     113648,
+     113648
+    ],
+    "decoded": 208220,
+    "weight": {
+     "html": {
+      "transferred": 7448,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 41938,
+      "decoded": 108736
+     },
+     "css": {
+      "transferred": 6612,
+      "decoded": 25088
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 11554,
+      "decoded": 11350
+     },
+     "api": {
+      "transferred": 33212,
+      "decoded": 32578
+     }
+    },
+    "counts": {
+     "page": 9,
+     "api": 3
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7448,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-BVm_m2dr.js",
+      "bytes": 12693,
+      "decoded": 32386
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-LeMGwww2.js",
+      "bytes": 10842,
+      "decoded": 30949
+     },
+     {
+      "url": "/assets/dashboard-BK-bPAQS.js",
+      "bytes": 9955,
+      "decoded": 25418
+     },
+     {
+      "url": "/assets/dashboard-CtWJN4IO.css",
+      "bytes": 5277,
+      "decoded": 21771
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 922,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 332,
+      "decoded": 151
+     },
+     {
+      "url": "/api/v1/payments/mine?page=0&size=100",
+      "bytes": 31958,
+      "decoded": 31775
+     }
+    ]
+   },
+   "after": {
+    "times": {
+     "content": {
+      "median": 1606.5999999996275,
+      "min": 1577.2000000001863,
+      "max": 1703.5,
+      "values": [
+       1588.800000000745,
+       1577.2000000001863,
+       1685.2000000001863,
+       1590.1000000005588,
+       1590.7000000001863,
+       1649.7999999998137,
+       1606.5999999996275,
+       1687.5999999996275,
+       1703.5
+      ]
+     },
+     "complete": {
+      "median": 1608.7000000001863,
+      "min": 1579,
+      "max": 1705.1000000005588,
+      "values": [
+       1590.6000000005588,
+       1579,
+       1686.5,
+       1591.9000000003725,
+       1592.7000000001863,
+       1653,
+       1608.7000000001863,
+       1690.2000000001863,
+       1705.1000000005588
+      ]
+     },
+     "morePayments": {
+      "median": 450.30000000074506,
+      "min": 418.59999999962747,
+      "max": 542.2000000001863,
+      "values": [
+       418.59999999962747,
+       542.2000000001863,
+       462.59999999962747,
+       480.1000000005588,
+       434.69999999925494,
+       438.70000000018626,
+       450.30000000074506,
+       425.09999999962747,
+       479.3999999994412
+      ]
+     }
+    },
+    "cls": 0.035484670103457634,
+    "lcpOf": "ASIDE maasai-mara-small-DRTcgIC7.avif",
+    "afterClick": {
+     "requests": 1,
+     "transferred": 31951
+    },
+    "transferred": 116387,
+    "transferredRuns": [
+     116387,
+     116387,
+     116387,
+     116387,
+     116387,
+     116387,
+     116387,
+     116387,
+     116387
+    ],
+    "decoded": 215986,
+    "weight": {
+     "html": {
+      "transferred": 7447,
+      "decoded": 17788
+     },
+     "js": {
+      "transferred": 44534,
+      "decoded": 115796
+     },
+     "css": {
+      "transferred": 6756,
+      "decoded": 25794
+     },
+     "font": {
+      "transferred": 12884,
+      "decoded": 12680
+     },
+     "image": {
+      "transferred": 11554,
+      "decoded": 11350
+     },
+     "api": {
+      "transferred": 33212,
+      "decoded": 32578
+     }
+    },
+    "counts": {
+     "page": 9,
+     "api": 3
+    },
+    "requests": [
+     {
+      "url": "/",
+      "bytes": 7447,
+      "decoded": 17788
+     },
+     {
+      "url": "/assets/atkinson-hyperlegible-next-english-DPDnB11y.woff2",
+      "bytes": 12884,
+      "decoded": 12680
+     },
+     {
+      "url": "/assets/maasai-mara-small-DRTcgIC7.avif",
+      "bytes": 11554,
+      "decoded": 11350
+     },
+     {
+      "url": "/assets/index-6cwaUrll.js",
+      "bytes": 12691,
+      "decoded": 32370
+     },
+     {
+      "url": "/assets/preact-Dej01Lda.js",
+      "bytes": 8448,
+      "decoded": 19983
+     },
+     {
+      "url": "/assets/Dashboard-DuQcr3qU.js",
+      "bytes": 11081,
+      "decoded": 31418
+     },
+     {
+      "url": "/assets/dashboard-DRNX_saT.js",
+      "bytes": 12314,
+      "decoded": 32025
+     },
+     {
+      "url": "/assets/dashboard-BMSTcNo8.css",
+      "bytes": 5421,
+      "decoded": 22477
+     },
+     {
+      "url": "/assets/Dashboard-BZP0PlSD.css",
+      "bytes": 1335,
+      "decoded": 3317
+     },
+     {
+      "url": "/api/v1/auth/session",
+      "bytes": 922,
+      "decoded": 652
+     },
+     {
+      "url": "/api/v1/auth/me",
+      "bytes": 332,
+      "decoded": 151
+     },
+     {
+      "url": "/api/v1/payments/mine?page=0&size=100",
+      "bytes": 31958,
+      "decoded": 31775
+     }
+    ]
+   }
+  }
+ }
+}

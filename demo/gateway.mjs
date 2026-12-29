@@ -3,7 +3,7 @@
  * only. The records come from the benchmark's fixtures. Every person, insurer, number and amount is made up.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { createCustomers, INSURERS, PLANS } from '../benchmark/fixtures.mjs'
+import { createCustomers, INSURERS, pageOf, PLANS } from '../benchmark/fixtures.mjs'
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
@@ -176,14 +176,7 @@ function pastOf({ status, submittedAt }) {
 
 /* ---------- One visitor ---------- */
 
-const list = (content, query = new URLSearchParams()) => {
-  const page = Math.max(0, Number(query.get('page')) || 0)
-  const size = Math.min(100, Math.max(1, Number(query.get('size')) || 100))
-  return [200, {
-    content: content.slice(page * size, (page + 1) * size), page, size,
-    totalElements: content.length, totalPages: Math.ceil(content.length / size),
-  }]
-}
+const list = (content, query = new URLSearchParams()) => [200, pageOf(content, query)]
 const refuse = (status, code) => [status, { code }]
 const MISSING = refuse(404, 'NOT_FOUND')
 
@@ -324,6 +317,7 @@ export class Visit {
       if (area === 'notifications') return list(this.messages, query)
       if (area === 'me') return refuse(404, 'PROFILE_NOT_FOUND')
       if (area === 'plans') return id ? found(DETAILS.find((plan) => plan.id === id)) : list(SUMMARIES, query)
+      if (area === 'insurers' && more === 'plans') return list(SUMMARIES.filter((plan) => plan.insurerCode === id), query)
       if (path === '/payments/mine') return list([...this.payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), query)
       if (area === 'payments') return id ? found(this.payments.find((entry) => entry.id === id)) : [200, this.payments.filter((entry) => entry.referenceId === query.get('referenceId'))]
       if (path === '/claims/policies') return list(Object.keys(this.details).map((key) => this.claimPolicy(key)), query)

@@ -82,6 +82,27 @@ export const redact = (text: string) =>
     .reduce((rest, secret) => rest.replaceAll(secret, '[redacted]'), text)
     .replace(/[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}/g, '[token]')
 
+/** Safari's engine. Its Tab key passes links by unless a person asks for them, and a click does not focus what it hits. */
+export const isWebKit = (page: Page) => page.context().browser()!.browserType().name() === 'webkit'
+
+/**
+ * Tabs forward until this has the focus. Fails if it takes more stops than a person would put up with. In Safari that is
+ * so for everything but links. Those take Option and Tab, which Playwright's WebKit does not know, so there this checks
+ * that a link can have the focus, and gives it.
+ */
+export async function tabTo(page: Page, role: 'link' | 'button' | 'radio' | 'checkbox' | 'textbox', name: string | RegExp, most = 40) {
+  const target = page.getByRole(role, { name }).first()
+  if (role === 'link' && isWebKit(page) && process.platform !== 'linux') {
+    await target.focus()
+    return expect(target).toBeFocused()
+  }
+  for (let i = 0; i <= most; i++) {
+    if (await target.evaluate((element) => element === document.activeElement)) return
+    await page.keyboard.press('Tab')
+  }
+  throw new Error(`Tab did not reach ${name} in ${most} stops`)
+}
+
 /** Goes through the page with Tab and back, and expects to see each thing that gets the focus. */
 export async function expectFocusInView(page: Page) {
   const stops = await page.locator('main :is(a[href], button, input, textarea, select, summary, [tabindex="0"])').count()

@@ -8,7 +8,7 @@ import StaffDashboard from './staff-dashboard'
 import { customerTitle, staffTitle } from './workspace'
 
 vi.mock('./auth', () => ({
-  authFetch: async () => new Response(JSON.stringify({ content: [], page: 0, totalPages: 0, totalElements: 0 })),
+  authFetch: async () => new Response(JSON.stringify({ content: [], page: 0, size: 100, totalPages: 0, totalElements: 0 })),
 }))
 
 const ID = '6f1d2c3e-2222-4a2b-9c3d-000000000001'

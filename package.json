@@ -12,6 +12,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:browser": "playwright test",
+    "budgets:update": "playwright test budgets --project=chromium --update-snapshots=all",
+    "benchmark": "node benchmark/run.mjs",
     "demo": "node demo/start.mjs",
     "demo:pictures": "node demo/pictures.mjs",
     "check": "npm test && npm run build && npm run test:browser"

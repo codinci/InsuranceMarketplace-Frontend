@@ -1,4 +1,5 @@
 /** Customer dashboard data: API types, a small caching client, and the rules that turn records into words. */
+import { followPages, PAGE_SIZE, parsePage, readPages, record, withText, type Page, type SoFar } from './paging'
 
 export type PolicySummary = {
   id: string
@@ -104,6 +105,7 @@ export type Claim = {
   assessments: { ruleCode: string; result: string; detail: string | null }[] | null
   createdAt: string
   submittedAt: string | null
+  updatedAt?: string
 }
 export type ClaimDetails = {
   memberId: string
@@ -152,6 +154,8 @@ export type Payments = {
   /** Older payments exist that are not in `items`, so a missing payment says nothing about its policy. */
   partial: boolean
 }
+/** The newest claims. While `partial`, a claim that is not in `items` may still exist. */
+export type RecentClaims = { items: Claim[]; partial: boolean }
 export type Insurer = { id: string; code: string; name: string }
 export type Plan = {
   id: string
@@ -264,9 +268,6 @@ export class DashboardError extends Error {
   }
 }
 
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
-
 /** Keeps the stable codes of a problem response and drops its text. */
 async function failure(response: Response): Promise<DashboardError> {
   const body = record(await response.json().catch(() => null))
@@ -282,9 +283,60 @@ async function failure(response: Response): Promise<DashboardError> {
   )
 }
 
-type Page<T> = { content: T[]; totalPages: number }
+/* What each kind of record needs before a page can use it. Text alone, except where a list or an amount is counted on. */
+type Check = (value: unknown) => boolean
+const both =
+  (text: Check, more: (value: Record<string, unknown>) => boolean): Check =>
+  (value) =>
+    text(value) && more(record(value))
+const isPolicy = withText('id', 'policyNumber', 'status', 'insurerCode', 'planCode', 'startDate', 'endDate')
+const isPolicyDetail = both(isPolicy, ({ members }) => Array.isArray(members))
+const isClaim = withText('id', 'policyId', 'status', 'benefitCode')
+const isClaimPolicy = both(withText('policyId', 'policyNumber', 'status'), ({ members }) => Array.isArray(members))
+const isDocument = withText('id', 'docType', 'fileName', 'uploadedAt')
+const isStep = withText('to', 'changedAt')
+const isInsurer = withText('id', 'code', 'name')
+const isPlan = both(withText('id', 'insurerCode', 'code', 'name'), ({ modules }) => Array.isArray(modules))
+const isPlanDetail = both(withText('id', 'insurerCode', 'name'), ({ modules }) => Array.isArray(modules))
+const isProfile = withText('firstName', 'lastName')
+const isQuote = both(
+  withText('id', 'planId', 'status'),
+  ({ premium, members }) => typeof record(premium).annualPremium === 'number' && Array.isArray(members),
+)
+/** Whether a premium is owed is read from these, so a payment without them must not pass for an unpaid one. */
+const isPayment = both(withText('id', 'status', 'referenceType', 'referenceId', 'currency'), ({ amount }) =>
+  Number.isFinite(amount),
+)
 
 const HISTORY = '/api/v1/payments/mine'
+const CLAIMS = '/api/v1/claims'
+const INSURERS = '/api/v1/insurers'
+const PLANS = '/api/v1/plans'
+/** With policies of more insurers than this, one list of every plan may take fewer requests than a list of each. */
+const FEW_INSURERS = 4
+/** How many plans a customer without a policy is shown first. */
+const SAMPLE = 3
+/**
+ * The gateway takes 100 requests at once and two a second after that. A long search uses half of the first and then half
+ * of the rest, so the customer's other pages still open meanwhile.
+ */
+const QUICK_PAGES = 50
+const SLOW_DOWN = 1000
+/** How long to wait each time the gateway says that there were too many requests. */
+const WAITS = [1000, 2000, 4000]
+
+const pause = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const leave = () => {
+      clearTimeout(timer)
+      reject(signal!.reason)
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', leave)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', leave, { once: true })
+  })
 
 /** One try at paying a premium. The key makes a repeat return the first result, not charge again. */
 export type PayAttempt = {
@@ -300,11 +352,17 @@ export type Api = ReturnType<typeof createApi>
 const arrived = new WeakMap<Promise<unknown>, { data: unknown }>()
 export const arrivedData = <T,>(pending: Promise<T>) => arrived.get(pending) as { data: T } | undefined
 
-/** Caches each successful read until clear(), so moving between views does not refetch. */
-export function createApi(fetcher: Fetcher) {
-  const cache = new Map<string, Promise<unknown>>()
+/** A read in the cache. Whoever waits for it may leave, and the last to leave ends it. */
+type Read = { pending: Promise<unknown>; stop?: AbortController; waiting: number }
 
-  async function read<T>(path: string, init?: RequestInit): Promise<T> {
+/**
+ * Caches each successful read until clear(), so moving between views does not refetch. A read takes the signal of
+ * whoever asks. It ends once all of them have left, and goes on if anyone asked without a signal.
+ */
+export function createApi(fetcher: Fetcher) {
+  const cache = new Map<string, Read>()
+
+  async function read<T>(path: string, init?: RequestInit, fits?: Check): Promise<T> {
     let response: Response
     try {
       response = init ? await fetcher(path, init) : await fetcher(path)
@@ -312,12 +370,18 @@ export function createApi(fetcher: Fetcher) {
       throw new DashboardError(0)
     }
     if (!response.ok) throw await failure(response)
+    let body: unknown
     try {
-      return (await response.json()) as T
+      body = await response.json()
     } catch {
       throw new DashboardError(502)
     }
+    if (fits && !fits(body)) throw new DashboardError(502)
+    return body as T
   }
+
+  /** A read that nothing remembers. */
+  const now = <T>(path: string, fits: Check, signal?: AbortSignal) => read<T>(path, signal && { signal }, fits)
 
   /** Sends a change once. Only the customer decides whether to send it again. */
   const write = <T>(method: 'POST' | 'PUT', path: string, body?: unknown, headers?: Record<string, string>) =>
@@ -327,42 +391,152 @@ export function createApi(fetcher: Fetcher) {
       body: body === undefined ? undefined : JSON.stringify(body),
     })
 
-  function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
-    const hit = cache.get(key)
-    if (hit) return hit as Promise<T>
-    const pending = load()
-    cache.set(key, pending)
+  function cached<T>(key: string, load: (signal?: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
+    if (signal?.aborted) return Promise.reject(signal.reason)
+    const entry = cache.get(key) ?? begin(key, load, signal && new AbortController())
+    if (!signal) entry.stop = undefined
+    else if (entry.stop) {
+      entry.waiting++
+      const leave = () => {
+        entry.waiting--
+        // The next page may ask for the same record in the same moment.
+        setTimeout(() => {
+          if (entry.waiting || !entry.stop) return
+          if (cache.get(key) === entry) cache.delete(key)
+          entry.stop.abort()
+        })
+      }
+      signal.addEventListener('abort', leave, { once: true })
+    }
+    return entry.pending as Promise<T>
+  }
+
+  function begin<T>(key: string, load: (signal?: AbortSignal) => Promise<T>, stop?: AbortController): Read {
+    const pending = load(stop?.signal)
+    const entry: Read = { pending, stop, waiting: 0 }
+    cache.set(key, entry)
     pending.then(
-      (data) => arrived.set(pending, { data }),
+      (data) => {
+        entry.stop = undefined
+        arrived.set(pending, { data })
+      },
       () => {
-        if (cache.get(key) === pending) cache.delete(key)
+        entry.stop = undefined
+        if (cache.get(key) === entry) cache.delete(key)
       },
     )
-    return pending
+    return entry
   }
 
-  const get = <T>(path: string) => cached(path, () => read<T>(path))
+  const get = <T>(path: string, fits: Check, signal?: AbortSignal) => cached(path, (stop) => now<T>(path, fits, stop), signal)
 
-  async function readPage<T>(path: string, page: number): Promise<Page<T>> {
-    const body = await read<Page<T> | null>(`${path}?page=${page}&size=100`)
-    if (!body || !Array.isArray(body.content)) throw new DashboardError(502)
-    return body
+  async function readPage<T>(path: string, fits: Check, page: number, signal?: AbortSignal, size = PAGE_SIZE): Promise<Page<T>> {
+    const found = parsePage<T>(await now(`${path}?page=${page}&size=${size}`, () => true, signal), page, fits)
+    if (!found) throw new DashboardError(502)
+    return found
   }
 
-  async function pages<T>(path: string): Promise<T[]> {
-    const items: T[] = []
-    for (let page = 0; ; page++) {
-      const body = await readPage<T>(path, page)
-      items.push(...body.content)
-      if (!body.content.length || page + 1 >= body.totalPages) return items
+  /** Every record of a list, read afresh. */
+  const pages = async <T>(path: string, fits: Check, signal?: AbortSignal): Promise<T[]> =>
+    (await readPages((n) => readPage<T>(path, fits, n, signal), () => new DashboardError(502))).items
+
+  const forget = (path: string) => {
+    for (const key of [...cache.keys()]) if (key.startsWith(path)) cache.delete(key)
+  }
+
+  /** Remembers each page, so asking for more reads only the rest, and a retry goes on where the last try failed. */
+  const remembered = <T>(path: string, fits: Check, signal?: AbortSignal, most?: number) =>
+    readPages(
+      (n) => cached(`${path}?page=${n}`, (stop) => readPage<T>(path, fits, n, stop), signal),
+      () => {
+        // The page at fault may be a remembered one, so a retry has to ask for all of them again.
+        forget(`${path}?page=`)
+        return new DashboardError(502)
+      },
+      most,
+    )
+  /** The whole of a list. */
+  const all = <T>(path: string, fits: Check, signal?: AbortSignal): Promise<T[]> =>
+    cached(`${path}#all`, async (stop) => (await remembered<T>(path, fits, stop)).items, signal)
+  /** The first pages of a list, and whether more follow. */
+  const first = <T>(path: string, fits: Check, most: number, signal?: AbortSignal) =>
+    cached(`${path}#${most}`, (stop) => remembered<T>(path, fits, stop, most), signal)
+
+  const id = encodeURIComponent
+  const policies = (signal?: AbortSignal) => all<PolicySummary>('/api/v1/policies', isPolicy, signal)
+  const claims = (signal?: AbortSignal) => all<Claim>(CLAIMS, isClaim, signal)
+  const insurers = (signal?: AbortSignal) => all<Insurer>(INSURERS, isInsurer, signal)
+
+  /** The list of every plan on sale, or of those of one insurer. */
+  const plansOf = (insurer?: string) => (insurer ? `${INSURERS}/${id(insurer)}/plans` : PLANS)
+  const planPage = (path: string, n: number, signal?: AbortSignal) =>
+    cached(`${path}?page=${n}`, (stop) => readPage<Plan>(path, isPlan, n, stop), signal)
+  const planPageHere = (path: string, n: number) => {
+    const entry = cache.get(`${path}?page=${n}`)
+    return entry && (arrivedData(entry.pending)?.data as Page<Plan> | undefined)
+  }
+  /** Every plan on sale, if all of them have been read. Then nobody needs the list of one insurer. */
+  function everyPlanHere(): Plan[] | undefined {
+    const found = new Map<string, Plan>()
+    for (let n = 0; ; n++) {
+      const page = planPageHere(PLANS, n)
+      if (!page) return undefined
+      for (const plan of page.content) found.set(plan.id, plan)
+      // Pages from before and after a change do not make a whole list.
+      if (n + 1 >= page.totalPages) return found.size === page.totalElements ? [...found.values()] : undefined
     }
   }
 
-  const all = <T>(path: string) => cached(path, () => pages<T>(path))
-
-  const id = encodeURIComponent
-  const policies = () => all<PolicySummary>('/api/v1/policies')
-  const claims = () => all<Claim>('/api/v1/claims')
+  /**
+   * Reads plans until there are enough, and hands over what there is after each page. Pages are remembered, so asking for
+   * more or trying again reads only the rest.
+   */
+  async function followPlans(insurer: string | undefined, enough: number, onMore: (soFar: SoFar<Plan>) => void, signal?: AbortSignal) {
+    const path = plansOf(insurer)
+    const known = insurer && everyPlanHere()
+    if (known) {
+      const items = known.filter((plan) => plan.insurerCode === insurer)
+      return onMore({ items, total: items.length, whole: true })
+    }
+    let asked = 0
+    async function read(n: number) {
+      if (asked++ >= QUICK_PAGES) await pause(SLOW_DOWN, signal)
+      for (let tries = 0; ; tries++) {
+        try {
+          return await planPage(path, n, signal)
+        } catch (error) {
+          const wait = WAITS[tries]
+          if (!(error instanceof DashboardError) || error.status !== 429 || !wait) throw error
+          await pause(wait, signal)
+        }
+      }
+    }
+    try {
+      await followPages<Plan>({
+        here: (n) => planPageHere(path, n),
+        read,
+        forget: () => forget(`${path}?page=`),
+        refuse: () => new DashboardError(502),
+        enough,
+        onMore,
+      })
+    } catch (error) {
+      // An insurer that has left the market.
+      if (!insurer || !(error instanceof DashboardError) || error.status !== 404) throw error
+      onMore({ items: [], total: 0, whole: true })
+    }
+  }
+  /** All the plans on sale, or all those of one insurer. */
+  const plans = (insurer?: string, signal?: AbortSignal) =>
+    cached(
+      `${plansOf(insurer)}#all`,
+      async (stop) => {
+        let found: Plan[] = []
+        await followPlans(insurer, Infinity, ({ items }) => (found = items), stop)
+        return found
+      },
+      signal,
+    )
 
   /** Forgets everything that buying or paying changes. */
   function forgetCover() {
@@ -371,13 +545,11 @@ export function createApi(fetcher: Fetcher) {
     }
   }
 
-  function forgetPayments() {
-    for (const key of [...cache.keys()]) if (key.startsWith(HISTORY)) cache.delete(key)
-  }
+  const forgetPayments = () => forget(HISTORY)
 
   /** Forgets the claim list, and the payments, because a claim can pay out. */
   function forgetClaims() {
-    cache.delete('/api/v1/claims')
+    forget(CLAIMS)
     forgetPayments()
   }
 
@@ -405,7 +577,7 @@ export function createApi(fetcher: Fetcher) {
     saveProfile: async (input: ProfileInput) => {
       cache.delete('profile')
       const saved = await write<Profile>('PUT', '/api/v1/me/profile', input)
-      cache.set('profile', Promise.resolve(saved))
+      cache.set('profile', { pending: Promise.resolve(saved), waiting: 0 })
       return saved
     },
     createQuote: async (input: QuoteInput) => {
@@ -413,7 +585,7 @@ export function createApi(fetcher: Fetcher) {
       if (!quote?.id || !quote.premium) throw new DashboardError(502)
       return quote
     },
-    quote: (quoteId: string) => get<Quote>(`/api/v1/quotes/${id(quoteId)}`),
+    quote: (quoteId: string, signal?: AbortSignal) => get<Quote>(`/api/v1/quotes/${id(quoteId)}`, isQuote, signal),
     /** The server accepts one purchase per quote, so sending it twice cannot buy two policies. */
     purchase: async (input: PurchaseInput) => {
       try {
@@ -425,8 +597,10 @@ export function createApi(fetcher: Fetcher) {
       }
     },
     /** Never cached: these two decide whether to ask for money. */
-    policyNow: (policyId: string) => read<PolicyDetail>(`/api/v1/policies/${id(policyId)}`),
-    paymentNow: (paymentId: string) => read<Payment>(`/api/v1/payments/${id(paymentId)}`),
+    policyNow: (policyId: string, signal?: AbortSignal) =>
+      now<PolicyDetail>(`/api/v1/policies/${id(policyId)}`, isPolicyDetail, signal),
+    paymentNow: (paymentId: string, signal?: AbortSignal) =>
+      now<Payment>(`/api/v1/payments/${id(paymentId)}`, isPayment, signal),
     pay: async (paymentId: string, attempt: PayAttempt) => {
       try {
         const payment = await write<Payment>(
@@ -443,14 +617,27 @@ export function createApi(fetcher: Fetcher) {
     },
     policies,
     claims,
-    policy: (policyId: string) => get<PolicyDetail>(`/api/v1/policies/${id(policyId)}`),
+    /** The first page of the claim list, for a page that shows only a few of them. */
+    recentClaims: (signal?: AbortSignal): Promise<RecentClaims> => first<Claim>(CLAIMS, isClaim, 1, signal),
+    /** The status of a claim in the lists that were read, which other pages may still show. */
+    listedStatus: (claimId: string): string | undefined => {
+      for (const [key, { pending }] of cache) {
+        const page = key.startsWith(`${CLAIMS}?page=`) && (arrivedData(pending)?.data as Page<Claim> | undefined)
+        const claim = page && page.content.find((entry) => entry.id === claimId)
+        if (claim) return claim.status
+      }
+    },
+    policy: (policyId: string, signal?: AbortSignal) =>
+      get<PolicyDetail>(`/api/v1/policies/${id(policyId)}`, isPolicyDetail, signal),
     /** Never cached: a reviewer can move a claim at any time, and these decide what is offered next. */
-    claim: (claimId: string) => read<Claim>(`/api/v1/claims/${id(claimId)}`),
-    claimsNow: () => pages<Claim>('/api/v1/claims'),
-    history: (claimId: string) => pages<StatusChange>(`/api/v1/claims/${id(claimId)}/history`),
-    documents: (claimId: string) => pages<ClaimDocument>(`/api/v1/claims/${id(claimId)}/documents`),
-    claimPolicies: () => pages<ClaimPolicy>('/api/v1/claims/policies'),
-    claimPolicy: (policyId: string) => read<ClaimPolicy>(`/api/v1/claims/policies/${id(policyId)}`),
+    claim: (claimId: string, signal?: AbortSignal) => now<Claim>(`${CLAIMS}/${id(claimId)}`, isClaim, signal),
+    claimsNow: () => pages<Claim>(CLAIMS, isClaim),
+    history: (claimId: string, signal?: AbortSignal) => pages<StatusChange>(`${CLAIMS}/${id(claimId)}/history`, isStep, signal),
+    documents: (claimId: string, signal?: AbortSignal) =>
+      pages<ClaimDocument>(`${CLAIMS}/${id(claimId)}/documents`, isDocument, signal),
+    claimPolicies: (signal?: AbortSignal) => pages<ClaimPolicy>(`${CLAIMS}/policies`, isClaimPolicy, signal),
+    claimPolicy: (policyId: string, signal?: AbortSignal) =>
+      now<ClaimPolicy>(`${CLAIMS}/policies/${id(policyId)}`, isClaimPolicy, signal),
     /** The server has no key to recognise a repeat, so callers must look for the draft before resending. */
     createClaim: (input: ClaimInput) => changeClaim('POST', '', input),
     updateClaim: (claimId: string, details: ClaimDetails) => changeClaim('PUT', `/${id(claimId)}`, details),
@@ -465,7 +652,7 @@ export function createApi(fetcher: Fetcher) {
       if (!saved?.id) throw new DashboardError(502)
       return saved
     },
-    plan: (planId: string) => get<PlanDetail>(`/api/v1/plans/${id(planId)}`),
+    plan: (planId: string, signal?: AbortSignal) => get<PlanDetail>(`${PLANS}/${id(planId)}`, isPlanDetail, signal),
     /** Never cached: the link expires after five minutes. */
     documentUrl: async (claimId: string, documentId: string) => {
       const { url } = await read<{ url: string }>(
@@ -475,37 +662,85 @@ export function createApi(fetcher: Fetcher) {
       return url
     },
     /** Null when the customer has not filled one in yet. */
-    profile: () =>
-      cached('profile', () =>
-        read<Profile>('/api/v1/me/profile').catch((error: unknown) => {
-          if (error instanceof DashboardError && error.status === 404) return null
-          throw error
-        }),
+    profile: (signal?: AbortSignal) =>
+      cached(
+        'profile',
+        (stop) =>
+          now<Profile>('/api/v1/me/profile', isProfile, stop).catch((error: unknown) => {
+            if (error instanceof DashboardError && error.status === 404) return null
+            throw error
+          }),
+        signal,
       ),
-    catalogue: () =>
-      cached('catalogue', async (): Promise<Catalogue> => {
-        // Insurers come from their own list, because a customer can hold a policy of one that sells nothing today.
-        const [insurers, plans] = await Promise.all([all<Insurer>('/api/v1/insurers'), all<Plan>('/api/v1/plans')])
-        return { insurers, plans }
-      }),
+    /** Insurers have their own list, because a customer can hold a policy of one that sells nothing today. */
+    insurers,
+    followPlans,
+    /**
+     * The terms of the plans that a comparison link names, without those that are not on sale. A plan's own page also
+     * shows a plan before and after its sale, so the insurer's list decides.
+     */
+    plansToCompare: (planIds: string[], signal?: AbortSignal): Promise<{ plans: PlanDetail[]; gone: number }> =>
+      cached(
+        `compare:${planIds.join()}`,
+        async (stop) => {
+          const found = await Promise.all(
+            planIds.map(async (planId) => {
+              try {
+                const plan = await get<PlanDetail>(`${PLANS}/${id(planId)}`, isPlanDetail, stop)
+                return (await plans(plan.insurerCode, stop)).some((entry) => entry.id === planId) ? plan : undefined
+              } catch (error) {
+                // No such plan, or an address that never was one.
+                if (error instanceof DashboardError && [400, 404].includes(error.status)) return undefined
+                throw error
+              }
+            }),
+          )
+          const onSale = found.filter((plan) => plan !== undefined)
+          return { plans: onSale, gone: planIds.length - onSale.length }
+        },
+        signal,
+      ),
+    /**
+     * Names for the policies of these insurers. A policy holds codes only, so the names come from the lists of its own
+     * insurer and not from the plans of the whole market. A plan that is no longer on sale is missing, as in every list.
+     */
+    names: (codes: string[], signal?: AbortSignal): Promise<Catalogue> => {
+      const own = [...new Set(codes)].sort()
+      return cached(
+        `names:${own.join()}`,
+        async (stop) => {
+          const found = async () => {
+            // Its first page tells how long the list of every plan is.
+            const short = own.length > FEW_INSURERS && (await planPage(PLANS, 0, stop)).totalPages <= own.length
+            return short ? plans(undefined, stop) : (await Promise.all(own.map((code) => plans(code, stop)))).flat()
+          }
+          const [sellers, onSale] = await Promise.all([insurers(stop), found()])
+          return { insurers: sellers, plans: onSale }
+        },
+        signal,
+      )
+    },
+    /** The first few plans on sale, for a customer who has no policy yet. */
+    somePlans: (signal?: AbortSignal): Promise<Catalogue> =>
+      cached(
+        'sample',
+        async (stop) => {
+          const [sellers, some] = await Promise.all([insurers(stop), readPage<Plan>(PLANS, isPlan, 0, stop, SAMPLE)])
+          return { insurers: sellers, plans: some.content }
+        },
+        signal,
+      ),
     /** Premiums and refunds are filed under the policy id, claim payouts under the claim id. */
-    paymentsFor: async (referenceId: string): Promise<Payments> => ({
-      items: await read<Payment[]>(`/api/v1/payments?referenceId=${id(referenceId)}`),
+    paymentsFor: async (referenceId: string, signal?: AbortSignal): Promise<Payments> => ({
+      items: await now<Payment[]>(
+        `/api/v1/payments?referenceId=${id(referenceId)}`,
+        (body) => Array.isArray(body) && body.every(isPayment),
+        signal,
+      ),
       partial: false,
     }),
     /** The newest payments, up to this many pages. Pages that were read before are not asked for again. */
-    payments: (pages = 1) =>
-      cached(`${HISTORY}#${pages}`, async (): Promise<Payments> => {
-        const items = new Map<string, Payment>()
-        let partial = true
-        for (let page = 0; partial && page < pages; page++) {
-          const body = await cached(`${HISTORY}?page=${page}`, () => readPage<Payment>(HISTORY, page))
-          // A payment made between two reads pushes the last one of a page onto the next page as well.
-          for (const payment of body.content) items.set(payment.id, payment)
-          partial = body.content.length > 0 && page + 1 < body.totalPages
-        }
-        return { items: [...items.values()], partial }
-      }),
+    payments: (pages = 1, signal?: AbortSignal): Promise<Payments> => first<Payment>(HISTORY, isPayment, pages, signal),
   }
 }
 
@@ -538,6 +773,9 @@ export function formatTime(value: string): string {
   if (Number.isNaN(date.getTime())) return 'Not set'
   return `${formatDate(value)}, ${inNairobi(date).toISOString().slice(11, 16)}`
 }
+
+/** When a draft was last saved. An older backend tells only when it was made. */
+export const savedAt = (claim: Claim) => formatTime(claim.updatedAt ?? claim.createdAt)
 
 export function money(amount: number | null | undefined, currency = 'KES'): string {
   if (amount == null) return 'Not set'
@@ -627,8 +865,10 @@ export const isOpenClaim = (claim: Claim) => !CLOSED_CLAIMS.includes(claim.statu
  */
 export function premiumState(payments: Payments | undefined, policyId: string): 'received' | 'owed' | 'unknown' {
   const premium = payments?.items.find((payment) => payment.referenceType === 'POLICY' && payment.referenceId === policyId)
-  if (!premium && payments?.partial !== false) return 'unknown'
-  return premium?.status === 'SUCCEEDED' ? 'received' : 'owed'
+  if (!premium) return payments?.partial === false ? 'owed' : 'unknown'
+  if (premium.status === 'SUCCEEDED') return 'received'
+  // Expired, or a status that this app does not know. The payment's own page says which.
+  return ['PENDING', 'FAILED'].includes(premium.status) ? 'owed' : 'unknown'
 }
 
 export function paymentLabel(payment: Payment): Label {

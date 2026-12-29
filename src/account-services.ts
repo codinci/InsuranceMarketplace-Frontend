@@ -84,7 +84,7 @@ export function takeResetToken(): string | undefined {
   if (typeof window === 'undefined') return undefined
   const match = /^#\/reset-password(?:\?(.*))?$/.exec(window.location.hash)
   if (!match) return undefined
-  window.history.replaceState(null, '', window.location.pathname + window.location.search)
+  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
   const token = new URLSearchParams(match[1] ?? '').get('token') ?? ''
   return /^[\w-]{43}$/.test(token) ? token : ''
 }

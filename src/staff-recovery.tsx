@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { formatDate, money } from './dashboard-data'
+import { ConfirmDialog } from './confirm-dialog'
 import { Async, Empty, Facts, PageHead, Pill, SectionHead } from './dashboard-parts'
 import { Field, useErrorFocus } from './forms'
 import { newKey } from './journey'
@@ -15,7 +16,6 @@ import {
   type StaffPayment,
 } from './staff-data'
 import {
-  ConfirmDialog,
   NoteBox,
   Pager,
   RefreshButton,
@@ -32,7 +32,7 @@ export type Attempts = Map<string, string>
 
 export function RecoveryPage({ api, attempts }: { api: StaffApi; attempts: Attempts }) {
   const [page, setPage] = useState(0)
-  const live = useLive(`failed:${page}`, () => api.queue('PAYOUT_FAILED', page))
+  const live = useLive(`failed:${page}`, (signal) => api.queue('PAYOUT_FAILED', page, signal))
   usePageInRange(live.resource, page, setPage)
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')

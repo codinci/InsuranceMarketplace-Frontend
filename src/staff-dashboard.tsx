@@ -9,7 +9,7 @@ import { createStaffApi, isAdmin, isPlatformAdmin, parseStaffRoute, sectionsFor,
 import { useLive } from './staff-parts'
 import { AdminPlansPage, ImportPlanPage } from './staff-plans'
 import { PayoutPage, RecoveryPage, type Attempts } from './staff-recovery'
-import { showWhole, SkipLink, staffTitle, useHash, useTitle } from './workspace'
+import { showWhole, SkipLink, staffTitle, usePlace, useTitle } from './workspace'
 import './dashboard.css'
 import './staff.css'
 
@@ -28,7 +28,7 @@ export default function StaffDashboard({ user, onLogout }: { user: User; onLogou
   const [queue, setQueue] = useState<QueueView>({ status: '', page: 0 })
   const insurers = useLive('insurers', api.insurers)
   const main = useRef<HTMLElement>(null)
-  const hash = useHash()
+  const { hash, question } = usePlace()
   const route = parseStaffRoute(hash, user)
   useTitle(staffTitle(route), hash)
 
@@ -36,12 +36,6 @@ export default function StaffDashboard({ user, onLogout }: { user: User; onLogou
     window.scrollTo(0, 0)
     main.current?.querySelector('h1')?.focus({ preventScroll: true })
   }, [hash])
-  // The next person to sign in on this tab should not land on this person's page.
-  useEffect(
-    () => () => window.history.replaceState(null, '', window.location.pathname + window.location.search),
-    [],
-  )
-
   const insurerName =
     (insurers.resource.state === 'ready' && insurers.resource.data.find((insurer) => insurer.id === user.insurerId)?.name) ||
     'your insurer'
@@ -107,6 +101,7 @@ export default function StaffDashboard({ user, onLogout }: { user: User; onLogou
       <main className="dash-main" ref={main} onFocus={showWhole}>
         {page()}
       </main>
+      {question}
     </div>
   )
 }

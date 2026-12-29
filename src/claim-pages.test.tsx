@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Dashboard from './Dashboard'
 import { shiftDay, today } from './dashboard-data'
+import { pageOf } from './test-pages'
 
 const net = vi.hoisted(() => ({ fetch: (_path: string, _init?: RequestInit): Promise<Response> => Promise.reject() }))
 vi.mock('./auth', () => ({ authFetch: (path: string, init?: RequestInit) => net.fetch(path, init) }))
@@ -111,7 +112,7 @@ function backend() {
   }
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
   const refuse = (status: number, code: string) => reply({ code, detail: 'SERVER TEXT' }, status)
-  const page = (content: unknown[]) => reply({ content, totalPages: 1 })
+  const page = (content: unknown[]) => reply(pageOf(content))
   const evidence = ({ id, startDate, endDate, ...rest }: (typeof policies)[number]) => ({
     ...rest,
     policyId: id,

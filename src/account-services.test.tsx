@@ -6,6 +6,7 @@ import { passwordProblem, takeResetToken } from './account-services'
 import { ForgotPassword, ResetPassword, useResetToken } from './account-services-pages'
 import { followUp, loadInbox, readable } from './inbox-data'
 import { InboxPage } from './inbox-page'
+import { pageOf as page } from './test-pages'
 
 const TOKEN = 'Ab_-'.repeat(10) + 'xyz'
 const NEW_PASSWORD = 'a-brand-new-password'
@@ -19,7 +20,7 @@ const item = (n: number, type = 'PremiumPaid') => ({
   body: `Body ${n}`,
   sentAt: '2026-12-01T08:00:00Z',
 })
-const pageOf = (content: unknown[], totalPages = 1) => reply({ content, totalPages, totalElements: content.length })
+const pageOf = (content: unknown[], pages?: Parameters<typeof page>[1]) => reply(page(content, pages))
 
 const net = vi.fn<(path: string, init: RequestInit) => Promise<Response>>()
 const sent = () => net.mock.calls.map(([path, init]) => ({ path, body: JSON.parse(String(init.body)) }))
@@ -36,16 +37,18 @@ afterEach(() => {
 
 describe('inbox', () => {
   it('asks only for a page, and never names a customer', async () => {
-    const fetcher = vi.fn(async (_path: string) => pageOf([item(1)]))
+    const fetcher = vi.fn(async (_path: string) => pageOf([item(1)], { page: 2, size: 1 }))
     const data = await loadInbox(fetcher, 2)
     expect(fetcher).toHaveBeenCalledExactlyOnceWith('/api/v1/notifications?page=2&size=20')
-    expect(data).toMatchObject({ page: 2, totalPages: 1, content: [item(1)] })
+    expect(data).toMatchObject({ page: 2, totalPages: 3, content: [item(1)] })
   })
 
   it('skips malformed items and refuses a malformed page', async () => {
     const data = await loadInbox(async () => pageOf([item(1), { id: 'x' }, null]), 0)
     expect(data.content).toHaveLength(1)
     await expect(loadInbox(async () => reply({ nope: true }), 0)).rejects.toMatchObject({ status: 502 })
+    // Page 0 again, when page 1 was asked for.
+    await expect(loadInbox(async () => pageOf([item(1)], { size: 1, total: 2 }), 1)).rejects.toMatchObject({ status: 502 })
   })
 
   it('shows messages as text and links to the right section', async () => {
@@ -76,7 +79,7 @@ describe('inbox', () => {
 
   it('moves between pages and puts focus on the new one', async () => {
     const fetcher = vi.fn(async (path: string) =>
-      path.includes('page=0') ? pageOf([item(1)], 2) : pageOf([item(2)], 2),
+      path.includes('page=0') ? pageOf([item(1)], { size: 1, total: 2 }) : pageOf([item(2)], { page: 1, size: 1 }),
     )
     render(<InboxPage fetcher={fetcher} />)
     await screen.findByText('Subject 1')
@@ -90,7 +93,7 @@ describe('inbox', () => {
   })
 
   it('shows an empty inbox, and a failure that can be retried without server text', async () => {
-    const answers = [refuse(503, 'UPSTREAM_UNAVAILABLE'), pageOf([], 0)]
+    const answers = [refuse(503, 'UPSTREAM_UNAVAILABLE'), pageOf([])]
     render(<InboxPage fetcher={async () => answers.shift()!} />)
     expect((await screen.findByRole('alert')).textContent).not.toContain('SERVER TEXT')
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))

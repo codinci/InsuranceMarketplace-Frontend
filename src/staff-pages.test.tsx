@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import StaffDashboard from './staff-dashboard'
+import { asksBeforeReload } from './test-pages'
 
 const net = vi.hoisted(() => ({ fetch: (_path: string, _init?: RequestInit): Promise<Response> => Promise.reject() }))
 vi.mock('./auth', () => ({ authFetch: (path: string, init?: RequestInit) => net.fetch(path, init) }))
@@ -427,5 +428,38 @@ describe('payment recovery', () => {
     await confirm('Retry refund', 'Send refund')
     expect(await screen.findByText('The refund was sent.')).toBeTruthy()
     expect(writes()[0]!.path).toBe('/api/v1/payments/pay-1/retry-refund')
+  })
+})
+
+describe('unfinished forms', () => {
+  it.each([
+    ['#/team', 'First name', 'The new account is not created.'],
+    ['#/insurers', 'Name', 'The new insurer is not added.'],
+  ])('asks before %s is left with answers in it', async (hash, field, text) => {
+    open(platform, hash)
+    const name = (await screen.findByLabelText(field)) as HTMLInputElement
+    expect(asksBeforeReload()).toBe(false)
+    await userEvent.type(name, 'Made up')
+    expect(asksBeforeReload()).toBe(true)
+    await userEvent.click(screen.getByRole('link', { name: 'Plans' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Leave without saving?' }))
+    expect(dialog.getByText(new RegExp(text))).toBeTruthy()
+    await userEvent.click(dialog.getByRole('button', { name: 'Keep editing' }))
+    // Without a way back in the history, the address is put right after a moment.
+    await waitFor(() => expect(window.location.hash).toBe(hash), { timeout: 2000 })
+    expect(name.value).toBe('Made up')
+
+    await userEvent.click(screen.getByRole('link', { name: 'Plans' }))
+    await userEvent.click(await button('Leave and discard'))
+    expect(await screen.findByRole('heading', { name: 'Plans' })).toBeTruthy()
+    expect(asksBeforeReload()).toBe(false)
+  })
+
+  it('stops asking when the workspace closes', async () => {
+    const { unmount } = open(platform, '#/insurers')
+    await userEvent.type(await screen.findByLabelText('Name'), 'Made up')
+    expect(asksBeforeReload()).toBe(true)
+    unmount()
+    expect(asksBeforeReload()).toBe(false)
   })
 })

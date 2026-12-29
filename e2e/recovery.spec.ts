@@ -1,6 +1,6 @@
 /** What someone sees when the app's code is slow, missing or broken. The tests run in browsers, against the built page. */
 import { type Page, type Route } from '@playwright/test'
-import { ENTRY, expect, fillSignIn, LIBRARY, signIn, test } from './fixtures'
+import { ENTRY, expect, fillSignIn, isWebKit, LIBRARY, signIn, test } from './fixtures'
 import { type Gateway, RESET_TOKEN } from './gateway'
 
 const notice = (page: Page) => page.getByRole('alert')
@@ -42,7 +42,9 @@ for (const visit of VISITS) {
       await expect(page.getByLabel('Email address')).toBeVisible({ visible: visit.address === '/' })
       expect(await page.locator('body').innerText()).not.toContain(RESET_TOKEN)
       expect(gateway.calls).toEqual([])
-      expect(seen.errors).toEqual(what === 'the code stops with an error' ? ['broken'] : [])
+      // WebKit also reports a script of the wrong type as an error of the page. That is the browser's own message.
+      const own = seen.errors.filter((message) => !(isWebKit(page) && /is not a valid JavaScript MIME type/.test(message)))
+      expect(own).toEqual(what === 'the code stops with an error' ? ['broken'] : [])
       seen.errors.length = 0
 
       broken = false
@@ -55,31 +57,35 @@ for (const visit of VISITS) {
 }
 
 /** Holds the entry until `release`, like a connection that hardly moves. */
-async function hold(page: Page) {
+async function hold(page: Page, fakeClock = true) {
   let release = () => {}
   const released = new Promise<void>((done) => (release = done))
   await page.route(ENTRY, async (route) => {
     await released
     await route.fallback()
   })
-  await page.clock.install()
+  if (fakeClock) await page.clock.install()
   return release
 }
 
 test('a slow start sends one early sign-in exactly once', async ({ page, gateway }) => {
-  const release = await hold(page)
+  // Let WebKit paint and handle early input on its own clock.
+  const realTime = isWebKit(page)
+  const release = await hold(page, !realTime)
   await page.goto('/', { waitUntil: 'commit' })
   await fillSignIn(page)
   const button = page.getByRole('button', { name: 'Sign in' })
-  await button.click()
-  await button.click()
   await expect(notice(page)).toBeHidden()
+  const submit = () => realTime ? page.getByLabel('Password', { exact: true }).press('Enter') : button.click()
+  await submit()
+  await submit()
+  if (!realTime) await expect(notice(page)).toBeHidden()
 
-  await page.clock.fastForward(8000)
-  await expect(slow(page)).toBeVisible()
+  if (!realTime) await page.clock.fastForward(8000)
+  await expect(slow(page)).toBeVisible({ timeout: 12000 })
   await expect(notice(page)).toContainText('Your details will be sent once, as soon as it is ready.')
   // Pressing again only points at the notice.
-  await button.click()
+  await submit()
   await expect(slow(page)).toBeFocused()
   expect(gateway.calls).toEqual([])
 

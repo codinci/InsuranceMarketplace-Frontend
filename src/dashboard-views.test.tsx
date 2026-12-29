@@ -5,7 +5,7 @@ import Dashboard from './Dashboard'
 import type { Catalogue, Claim, Payment, PolicyDetail, PolicySummary } from './dashboard-data'
 import { CoverTimeline, type Resource } from './dashboard-parts'
 import { ClaimPage } from './claim-view'
-import { Overview, PlanPage, PlansPage, PolicyPage, type OverviewProps } from './dashboard-views'
+import { Overview, PlanList, PlanPage, PolicyPage, type OverviewProps } from './dashboard-views'
 
 const DAY = '2026-06-15'
 const user = {
@@ -126,7 +126,7 @@ const overview = (over: Partial<OverviewProps> = {}) =>
     <Overview
       user={user}
       policies={ready([policy])}
-      claims={ready([claim])}
+      claims={ready({ items: [claim], partial: false })}
       payments={ready({ items: [payment], partial: false })}
       catalogue={ready(catalogue)}
       detail={ready(detail)}
@@ -160,7 +160,7 @@ describe('overview', () => {
   })
 
   it('offers real plans to a new customer and hides empty activity', () => {
-    const page = overview({ policies: ready([]), claims: ready([]), payments: ready({ items: [], partial: false }) })
+    const page = overview({ policies: ready([]), claims: ready({ items: [], partial: false }), payments: ready({ items: [], partial: false }) })
     expect(page).toContain('Welcome, Amina.')
     expect(page).toContain('href="#/plans/plan1"')
     expect(page).not.toContain('Recent claims')
@@ -277,7 +277,7 @@ describe('insurer themes', () => {
 
   it('marks each plan with its insurer, or an initial when the insurer has no theme', () => {
     const plans = cases.map(([insurerCode, code]) => ({ ...catalogue.plans[0]!, id: insurerCode + code, insurerCode, code }))
-    const page = html(<PlansPage catalogue={ready({ insurers: [], plans })} />)
+    const page = html(<PlanList plans={plans} catalogue={{ insurers: [], plans }} />)
     expect([...page.matchAll(/data-insurer="(\w+)"/g)].map((match) => match[1])).toEqual(cases.map((entry) => entry[2]))
     expect(page).toContain('<i aria-hidden="true">Z</i>Zebra')
     expect(page).toContain('<i aria-hidden="true"></i>Baobab')

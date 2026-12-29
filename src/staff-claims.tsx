@@ -8,8 +8,10 @@ import {
   money,
   type ClaimDocument,
 } from './dashboard-data'
+import { ConfirmDialog } from './confirm-dialog'
 import { Async, Empty, Facts, PageHead, Pill, SectionHead } from './dashboard-parts'
 import { Choice, Field, FormAlert, useErrorFocus } from './forms'
+import { useAtRisk } from './unsaved'
 import type { User } from './auth'
 import {
   amountError,
@@ -27,7 +29,6 @@ import {
   type StaffClaim,
 } from './staff-data'
 import {
-  ConfirmDialog,
   Hidden,
   NoteBox,
   Pager,
@@ -47,7 +48,7 @@ export type QueueView = { status: string; page: number }
 
 export function QueuePage(props: { api: Pick<StaffApi, 'queue'>; user: User; view: QueueView; onView: (view: QueueView) => void }) {
   const { api, user, view } = props
-  const live = useLive(`queue:${view.status}:${view.page}`, () => api.queue(view.status || undefined, view.page))
+  const live = useLive(`queue:${view.status}:${view.page}`, (signal) => api.queue(view.status || undefined, view.page, signal))
   const onPage = (page: number) => props.onView({ ...view, page })
   usePageInRange(live.resource, view.page, onPage)
   return (
@@ -117,9 +118,9 @@ export function ClaimRows({ claims, section = 'claims' }: { claims: StaffClaim[]
 /* ---------- Claim ---------- */
 
 export function ClaimReviewPage({ api, user, claimId }: { api: StaffApi; user: User; claimId: string }) {
-  const live = useLive(`claim:${claimId}`, () => api.claim(claimId))
-  const history = useLive(`history:${claimId}`, () => api.history(claimId))
-  const documents = useLive(`documents:${claimId}`, () => api.documents(claimId))
+  const live = useLive(`claim:${claimId}`, (signal) => api.claim(claimId, signal))
+  const history = useLive(`history:${claimId}`, (signal) => api.history(claimId, signal))
+  const documents = useLive(`documents:${claimId}`, (signal) => api.documents(claimId, signal))
   const [note, setNote] = useState<Note>()
 
   const refreshAll = async () => {
@@ -403,6 +404,7 @@ function DecisionPanel(props: {
   const [asking, ask] = useState<Decision>()
   const { busy, run } = useOnce()
   const form = useErrorFocus(tries)
+  useAtRisk('Your decision is not sent.', claim.status === 'UNDER_REVIEW' && !!kind)
 
   const confirm = () =>
     run(async () => {

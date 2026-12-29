@@ -172,3 +172,25 @@ The backend can email a customer when something new is in the inbox ([ADR-033](h
 | Open the inbox link from an email while signed out | The inbox opens after sign-in |
 
 **Limits.** Customers cannot turn emails off, and nobody confirms that an address belongs to the customer. The inbox has no read or unread state, and new messages appear after **Refresh** or on the next visit.
+
+## Lists that are checked and bounded | 29 December 2026
+
+The app read every page of claims and plans before it showed the overview, and trusted whatever numbers came with a page. It now reads what the page shows and refuses numbers that do not fit ([paging.ts](../src/paging.ts)).
+
+Record requests in the [fictional gateway](../e2e/gateway.ts), without sign-in and the account name, for a customer with cover from two insurers:
+
+| Plans and claims | Overview before | Overview now | Then all claims | Then all plans | Return visit |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 of each | 6 | 7 | 0 | 1 | 0 |
+| 100 of each | 6 | 7 | 0 | 1 | 0 |
+| 500 of each | 14 | 7 | 4 | 5 | 0 |
+
+A small catalogue costs one request more, because plan names now come from each insurer the customer has cover with. [loading.spec.ts](../e2e/loading.spec.ts) repeats the present counts on every pull request, and checks a payment list that contradicts itself and a list that the customer leaves halfway.
+
+**Limits.** An action that a claim needs is announced on the overview only for the 100 newest claims, and the page says so. A customer with cover from more than four insurers reads the whole plan list for the names. A list of more than 2,000 records is refused, except payments, which are read page by page.
+
+## Answers that are not saved yet | 29 December 2026
+
+Leaving a changed profile, a chosen file or a staff form lost the answers without a word, and so did a reload on any form. The README describes [what happens now](../README.md#unfinished-work). [unsaved.spec.ts](../e2e/unsaved.spec.ts) checks it in Chromium and Firefox: Back, Forward, two steps back, a menu link, **Cancel**, a typed address, **Refresh**, a reload, a successful save, signing out, a session that ended and another tab that signs in as someone else. It also checks that nothing typed is in storage, cookies, the address, the title or the history.
+
+**Limits.** The browser words its own question and can leave it out. A session that ends on its own still discards what was not saved. Opening a password reset link in the same tab closes the workspace without a question. Places from before the sign-in are not numbered, so staying after a step back to one of them can change where Back leads next.

@@ -3,6 +3,7 @@ import type { User } from './auth'
 import { link, type Api, type Profile, type ProfileInput, type Sex } from './dashboard-data'
 import { Async, PageHead, type Resource } from './dashboard-parts'
 import { Field, FormAlert, SexChoice, useErrorFocus, useMounted } from './forms'
+import { useAtRisk } from './unsaved'
 import { asError, cleanProfile, profileErrors, profileFailure, type Errors, type Memory, type ProfileDraft } from './journey'
 
 export function ProfileForm(props: {
@@ -16,7 +17,7 @@ export function ProfileForm(props: {
   cancelHref?: string
 }) {
   const { profile, suggest, day } = props
-  const [draft, setDraft] = useState<ProfileDraft>({
+  const [start] = useState<ProfileDraft>({
     firstName: profile?.firstName ?? suggest.firstName ?? '',
     lastName: profile?.lastName ?? suggest.lastName ?? '',
     dateOfBirth: profile?.dateOfBirth ?? suggest.dateOfBirth ?? '',
@@ -25,12 +26,15 @@ export function ProfileForm(props: {
     nationalId: '',
     phone: profile?.phone ?? '',
   })
+  const [draft, setDraft] = useState(start)
   const [tries, setTries] = useState(0)
   const [refused, setRefused] = useState<{ message: string; fields: Errors }>()
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
   const mounted = useMounted()
   const form = useErrorFocus(tries)
+  const dirty = Object.entries(draft).some(([field, value]) => value !== start[field as keyof ProfileDraft])
+  const saved = useAtRisk('Your insurance profile is not saved.', dirty)
   const errors: Errors = { ...refused?.fields, ...(tries ? profileErrors(draft, day) : {}) }
 
   const set = (field: keyof ProfileDraft) => (value: string) => {
@@ -52,6 +56,7 @@ export function ProfileForm(props: {
     try {
       await props.save(cleanProfile(draft) as ProfileInput)
       done = true
+      saved()
       props.onSaved(mounted.current)
     } catch (error) {
       setRefused(profileFailure(asError(error)))

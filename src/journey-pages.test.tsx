@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Dashboard from './Dashboard'
 import { shiftDay, today } from './dashboard-data'
+import { asksBeforeReload, pageOf } from './test-pages'
 import { CHECK_EVERY_MS, CHECKS } from './pay-page'
 
 const net = vi.hoisted(() => ({ fetch: (_path: string, _init?: RequestInit): Promise<Response> => Promise.reject() }))
@@ -72,7 +73,7 @@ function backend() {
   }
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
   const refuse = (status: number, code: string) => reply({ code, detail: 'SERVER TEXT' }, status)
-  const page = (content: unknown[]) => reply({ content, totalPages: 1 })
+  const page = (content: unknown[]) => reply(pageOf(content))
 
   function answer({ method, path, body, key }: Call): Response {
     switch (`${method} ${path.split('?')[0]}`) {
@@ -249,11 +250,14 @@ it('takes a new customer from a plan to paid family cover', async () => {
   await waitFor(() => expect(document.activeElement).toBe(child.getByLabelText('Date of birth')))
   date(child.getByLabelText('Date of birth'), '2015-01-01')
   await ui.click(child.getByRole('radio', { name: 'Male' }))
+  expect(asksBeforeReload()).toBe(true)
   await ui.dblClick(screen.getByRole('button', { name: 'Get my quote' }))
 
   // The price is the server's, and a profile is needed before buying.
   await heading('Add your insurance profile')
   expect(window.location.hash).toBe('#/quotes/q1')
+  // The answers are on the quote now.
+  expect(asksBeforeReload()).toBe(false)
   expect(db.writes('/quotes')).toHaveLength(1)
   expect(screen.getAllByText(/12,040/).length).toBeGreaterThan(1)
   expect(screen.getByText('Price held until')).toBeTruthy()
@@ -272,12 +276,17 @@ it('takes a new customer from a plan to paid family cover', async () => {
   const kid = within(screen.getByRole('group', { name: /^Child/ }))
   await ui.type(kid.getByLabelText('First name'), 'Juma')
   await ui.type(kid.getByLabelText('Last name'), 'Otieno')
+  expect(asksBeforeReload()).toBe(true)
   await ui.click(screen.getByRole('checkbox', { name: /these names are correct/ }))
   await ui.click(screen.getByRole('radio', { name: 'No' }))
   await ui.click(screen.getByRole('checkbox', { name: /I accept/ }))
+  const replaced = vi.spyOn(window.history, 'replaceState')
   await ui.dblClick(screen.getByRole('button', { name: 'Buy policy' }))
 
   await ui.click(await button(/^Pay KES/))
+  // The used quote gave its place in the history to this page.
+  expect(replaced).toHaveBeenCalledWith({ at: expect.any(Number) }, '', '#/policies/p1/pay')
+  expect(asksBeforeReload()).toBe(false)
   await heading('Payment complete')
   expect(db.writes('/policies')).toHaveLength(1)
   expect(db.writes('/policies')[0]!.body).toEqual({
@@ -329,6 +338,24 @@ describe('quote', () => {
     expect(choices.textContent).not.toContain('StartsNot chosen')
     expect(choices.textContent).toContain('CoverFamily')
     expect(choices.textContent).toMatch(/MembersYou.*, Spouse/)
+  })
+
+  it('keeps the answers while other pages are open, and forgets them when asked', async () => {
+    const ui = userEvent.setup()
+    show('#/plans/plan1/quote')
+    await ui.click(await screen.findByRole('radio', { name: /Family/ }))
+    await ui.click(screen.getByRole('link', { name: 'Policies' }))
+    await ui.click(await screen.findByRole('link', { name: 'Continue' }))
+    expect(((await screen.findByRole('radio', { name: /Family/ })) as HTMLInputElement).checked).toBe(true)
+    expect(screen.queryByRole('group', { name: 'Not saved yet' })).toBeNull()
+
+    await ui.click(screen.getByRole('link', { name: 'Policies' }))
+    await ui.click(await button('Discard'))
+    await ui.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard' }))
+    expect(screen.queryByRole('group', { name: 'Not saved yet' })).toBeNull()
+    expect(asksBeforeReload()).toBe(false)
+    act(() => void (window.location.hash = '#/plans/plan1/quote'))
+    expect(((await screen.findByRole('radio', { name: /Family/ })) as HTMLInputElement).checked).toBe(false)
   })
 
   it('keeps the answers and marks the member the insurer refused', async () => {

@@ -2,7 +2,15 @@
 const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
 const at = (offset) => `${day(offset)}T08:15:30.264230Z`
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
-const page = (content) => ({ content, page: 0, size: 100, totalElements: content.length, totalPages: content.length ? 1 : 0 })
+/** One page of a list, by the same rules as the gateway. */
+export const pageOf = (content, query) => {
+  const page = Math.max(0, Number(query.get('page')) || 0)
+  const size = Math.min(100, Math.max(1, Number(query.get('size')) || 20))
+  return {
+    content: content.slice(page * size, (page + 1) * size), page, size,
+    totalElements: content.length, totalPages: Math.ceil(content.length / size),
+  }
+}
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
 
 export const INSURERS = [
@@ -95,11 +103,116 @@ export const createCustomers = () => ({
   acacia: customer(1, 'acacia', 'ACACIA', 'STANDARD', 11, ['BAOBAB', 'LITE']),
   baobab: customer(2, 'baobab', 'BAOBAB', 'FAMILY', 13, ['ACACIA', 'PREMIER']),
 })
-export const CUSTOMERS = createCustomers()
+
+/** Twenty insurers, some with names as long as real ones get. All of them are made up. */
+export const MARKET = [
+  ...INSURERS,
+  ...[
+    ['CORAL', 'Coral Coast Health'], ['DHOW', 'Dhow Harbour Assurance'], ['EBONY', 'Ebony Grove Insurance'], ['FIG_TREE', 'Fig Tree Mutual'],
+    ['GREAT_PLAINS', 'Great Plains Farmers and Traders Cooperative Health Assurance Society'], ['HORNBILL', 'Hornbill Medical Cover'],
+    ['INDIGO', 'Indigo Lake Assurance'], ['JACARANDA', 'Jacaranda Family Health'], ['KINGFISHER', 'Kingfisher Insurance'],
+    ['LANTANA', 'Lantana Hills Assurance'], ['MANGROVE', 'Mangrove Bay Community Medical Insurance Company'], ['NYIKA', 'Nyika Plateau Health'],
+    ['OSPREY', 'Osprey Assurance'], ['PAPYRUS', 'Papyrus Delta Insurance'], ['RED_EARTH', 'Red Earth Mutual'], ['SUNBIRD', 'Sunbird Health'],
+    ['TAMARIND', 'Tamarind Valley Teachers and Public Servants Medical Benefit Society'], ['WILD_OLIVE', 'Wild Olive Assurance'],
+  ].map(([code, name], i) => ({ id: uuid(20 + i), code, name: `${name} (fictional)` })),
+]
+/** What sets one plan apart from the next: whom it is for, what is always included and what can be added. */
+const KINDS = [
+  ['Individual Inpatient', ['INPATIENT'], []],
+  ['Individual Complete', ['INPATIENT', 'OUTPATIENT'], ['DENTAL', 'OPTICAL']],
+  ['Family Care', ['INPATIENT', 'OUTPATIENT'], ['MATERNITY', 'DENTAL', 'OPTICAL']],
+  ['Family Inpatient', ['INPATIENT'], ['OUTPATIENT', 'MATERNITY']],
+  ['Growing Family', ['INPATIENT', 'MATERNITY'], ['OUTPATIENT']],
+  ['Young Professional', ['INPATIENT'], ['OUTPATIENT', 'WELLNESS']],
+  ['Student', ['INPATIENT', 'ACCIDENT_EMERGENCY'], []],
+  ['Senior Care', ['INPATIENT', 'CHRONIC'], ['OUTPATIENT', 'OPTICAL']],
+  ['Hospital Only', ['INPATIENT'], ['LAST_EXPENSE']],
+  ['Day to Day', ['OUTPATIENT'], ['DENTAL', 'OPTICAL']],
+  ['Smile and Sight', ['DENTAL', 'OPTICAL'], []],
+  ['Maternity', ['MATERNITY'], ['INPATIENT']],
+  ['Long-term Conditions', ['INPATIENT', 'OUTPATIENT', 'CHRONIC'], []],
+  ['Small Business', ['INPATIENT', 'OUTPATIENT'], ['MATERNITY', 'LAST_EXPENSE']],
+  ['Farm and Fishing Households', ['INPATIENT', 'ACCIDENT_EMERGENCY'], ['OUTPATIENT']],
+  ['Traveller', ['INPATIENT', 'EVACUATION'], []],
+  ['Accident and Emergency', ['ACCIDENT_EMERGENCY'], ['EVACUATION']],
+  ['Wellness and Prevention', ['OUTPATIENT', 'WELLNESS'], ['OPTICAL']],
+  ['Community Savings Group', ['INPATIENT'], ['MATERNITY', 'LAST_EXPENSE']],
+  ['Single Parent', ['INPATIENT', 'OUTPATIENT'], ['WELLNESS']],
+  ['Mental Health and Inpatient', ['INPATIENT', 'MENTAL_HEALTH'], ['OUTPATIENT']],
+  ['Extended Household with Parents and Dependants over Sixty', ['INPATIENT', 'CHRONIC'], ['OUTPATIENT', 'LAST_EXPENSE']],
+  ['Comprehensive Inpatient, Outpatient, Maternity, Dental and Optical', ['INPATIENT', 'OUTPATIENT', 'MATERNITY', 'DENTAL', 'OPTICAL'], []],
+  ['Self-employed', ['INPATIENT'], ['OUTPATIENT', 'ACCIDENT_EMERGENCY']],
+  ['Rural Clinic Network', ['OUTPATIENT'], ['INPATIENT', 'MATERNITY']],
+]
+const TIERS = ['Essential', 'Plus', 'Select', 'Reserve', 'Signature']
+/**
+ * More plans than two insurers sell: the ones above, and those of twenty insurers. No two have the same name. Like the
+ * gateway's list, they are in the order of their insurers' names and then their own.
+ */
+export const manyPlans = (count) => {
+  const known = Object.values(PLANS).flat()
+  const most = MARKET.length * KINDS.length * TIERS.length
+  if (count > known.length + most) throw new Error(`There are ${known.length + most} different plans at most.`)
+  const nameOf = Object.fromEntries(MARKET.map(({ code, name }) => [code, name]))
+  const more = Array.from({ length: Math.max(0, count - known.length) }, (_, i) => {
+    const { code } = MARKET[i % MARKET.length]
+    const turn = Math.floor(i / MARKET.length)
+    const [kind, included, optional] = KINDS[turn % KINDS.length]
+    const tier = TIERS[(turn + Math.floor(turn / KINDS.length)) % TIERS.length]
+    const short = nameOf[code].split(' ').slice(0, 2).join(' ')
+    return {
+      ...known[0], id: uuid(700_000 + i), insurerCode: code, productName: `${short} Medical`,
+      code: `${kind} ${tier}`.toUpperCase().replace(/[^A-Z]+/g, '_'), name: `${short} ${kind} ${tier}`,
+      modules: [...included, ...optional].map((part) => ({ code: part, mandatory: included.includes(part), options: [`${part.slice(0, 3)}-1`, `${part.slice(0, 3)}-2`] })),
+    }
+  })
+  const key = (entry) => `${nameOf[entry.insurerCode]}\n${entry.name}`
+  return [...known, ...more].slice(0, count).sort((a, b) => (key(a) < key(b) ? -1 : 1))
+}
+/** The terms of a plan on the list above. Dearer tiers have higher limits, and every other insurer's are shared. */
+export const termsOf = (plan) => {
+  const { name: insurerName } = MARKET.find(({ code }) => code === plan.insurerCode)
+  const rank = 1 + Math.max(0, TIERS.findIndex((tier) => plan.name.endsWith(tier)))
+  const scope = MARKET.findIndex(({ code }) => code === plan.insurerCode) % 2 ? 'SHARED' : 'PER_MEMBER'
+  const of = (code, amount) => {
+    const { limit, ...rest } = benefit(code, amount)
+    return { ...rest, limit: { ...limit, scope } }
+  }
+  return {
+    ...plan, insurerName, ageBasis: 'NEXT_BIRTHDAY',
+    eligibility: {
+      coverTypes: /Individual|Student|Self-employed/.test(plan.name) ? ['INDIVIDUAL'] : ['INDIVIDUAL', 'FAMILY'],
+      principalAge: { min: 18, max: 60 + rank }, spouseAge: { min: 18, max: 60 + rank }, childAge: { min: 0, max: 17, maxIfStudent: 24 }, maxChildren: 3 + rank,
+    },
+    modules: plan.modules.map(({ options, ...module }, i) => ({
+      ...module, options: options.map((code, level) => ({ code, benefits: of(module.code, (i ? 20_000 : 200_000) * rank * (level + 1)) })),
+    })),
+    waitingRules: [{ code: 'GENERAL_ILLNESS', days: 30 }, { code: 'PRE_EXISTING', days: 365 - rank * 30 }],
+    exclusions: ['Cosmetic treatment', 'Experimental treatment'], filingDeadlineDays: 90,
+    cancellation: { noticeDays: 30, refundModel: 'PRO_RATA', noRefundAfterMonths: 6, noRefundIfClaims: true },
+  }
+}
+export const manyClaims = (claims, count) =>
+  Array.from({ length: count }, (_, i) => ({
+    ...claims[i % claims.length], id: uuid(800_000 + i), claimNumber: `CLM-ACACIA-2026-${String(i).padStart(6, '0')}`,
+  }))
+/** Payments from before the ones a customer has. */
+export const olderPayments = (payments, count) =>
+  Array.from({ length: count }, (_, i) => ({
+    ...payments[0], id: uuid(500_000 + i), createdAt: new Date(Date.UTC(2025, 0, 1) - i * 86_400_000).toISOString(),
+  }))
+
+/** A customer for whom everything is long. The plans are the market as this customer sees it. */
+function large() {
+  const who = customer(3, 'large', 'ACACIA', 'STANDARD', 11, ['BAOBAB', 'LITE'])
+  return { ...who, insurers: MARKET, plans: manyPlans(500), claims: manyClaims(who.claims, 500), payments: [...who.payments, ...olderPayments(who.payments, 247)] }
+}
+export const CUSTOMERS = { ...createCustomers(), large: large() }
 
 /** Answers like the gateway: [status, body]. */
 export function answer(method, url, headers, body) {
   const { pathname: path, searchParams } = url
+  const page = (content) => pageOf(content, searchParams)
   // Builds from before ADR-032 of the backend sign in at /login.
   if (method === 'POST' && ['/api/v1/auth/session', '/api/v1/auth/login'].includes(path)) {
     const who = CUSTOMERS[JSON.parse(body).email.split('@')[0]]
@@ -131,8 +244,13 @@ export function answer(method, url, headers, body) {
     if (more === 'documents') return [200, page([{ id: uuid(77), fileName: 'invoice.pdf', docType: 'INVOICE', sizeBytes: 20480, uploadedAt: at(-18) }])]
     return claim ? [200, claim] : [404, {}]
   }
-  if (path === '/api/v1/plans') return [200, page(Object.values(PLANS).flat())]
-  if (area === 'insurers') return [200, page(id ? (PLANS[id] ?? []) : INSURERS)]
+  const plans = who.plans ?? Object.values(PLANS).flat()
+  if (path === '/api/v1/plans') return [200, page(plans)]
+  if (area === 'plans') {
+    const plan = plans.find((entry) => entry.id === id)
+    return plan ? [200, termsOf(plan)] : [404, { code: 'PLAN_NOT_FOUND' }]
+  }
+  if (area === 'insurers') return [200, page(id ? plans.filter((entry) => entry.insurerCode === id) : (who.insurers ?? INSURERS))]
   if (path === '/api/v1/payments/mine') return [200, page([...who.payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)))]
   if (area === 'payments') return [200, who.payments.filter((entry) => entry.referenceId === searchParams.get('referenceId'))]
   return [404, { code: 'NOT_FOUND' }]

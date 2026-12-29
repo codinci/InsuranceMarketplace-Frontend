@@ -9,35 +9,36 @@ import {
   paymentLabel,
   planName,
   type Api,
-  type Catalogue,
   type Claim,
   type Payment,
   type Payments,
-  type PolicySummary,
 } from './dashboard-data'
-import { Async, dataOf, Facts, PageHead, PartialHistory, Pill, SectionHead, useResource, type Resource } from './dashboard-parts'
+import { Async, dataOf, Facts, PageHead, PartialHistory, Pill, SectionHead, useNames, useResource } from './dashboard-parts'
 import { canResume, paymentHref, paymentStory, relatedPayments, type PaymentRecord } from './servicing'
 import './servicing.css'
 
+const never = () => new Promise<never>(() => {})
+
 export function PaymentDetailPage(props: {
   paymentId: string
-  api: Pick<Api, 'paymentNow' | 'unresolved' | 'paymentsFor'>
-  policies: Resource<PolicySummary[]>
-  claims: Resource<Claim[]>
-  catalogue?: Catalogue
+  api: Pick<Api, 'paymentNow' | 'unresolved' | 'paymentsFor' | 'policy' | 'claim' | 'names'>
 }) {
-  const { paymentId, api, catalogue } = props
+  const { paymentId, api } = props
   // Read fresh, so the status is right even when the history was loaded earlier.
-  const payment = useResource<PaymentRecord>(`payment:${paymentId}`, () => api.paymentNow(paymentId))
+  const payment = useResource<PaymentRecord>(`payment:${paymentId}`, (signal) => api.paymentNow(paymentId, signal))
   const loaded = dataOf(payment)
+  // The one record that the payment is about, not the lists that hold it.
+  const about = loaded?.referenceId
+  const forClaim = loaded?.referenceType === 'CLAIM'
+  const forPolicy = !!loaded && ['POLICY', 'REFUND'].includes(loaded.referenceType)
+  const claim = dataOf(useResource(`payment-claim:${forClaim && about}`, forClaim ? (signal) => api.claim(about!, signal) : never))
+  const policy = dataOf(useResource(`payment-policy:${forPolicy && about}`, forPolicy ? (signal) => api.policy(about!, signal) : never))
+  const catalogue = useNames(api, policy ? [policy.insurerCode] : [])
   return (
     <>
       <PageHead title={loaded ? paymentKind(loaded) : 'Payment'} back={{ href: link('payments'), text: 'All payments' }} />
       <Async resource={payment} what="this payment" rows={5}>
         {(data) => {
-          const forClaim = data.referenceType === 'CLAIM'
-          const policy = forClaim ? undefined : dataOf(props.policies)?.find((entry) => entry.id === data.referenceId)
-          const claim = forClaim ? dataOf(props.claims)?.find((entry) => entry.id === data.referenceId) : undefined
           const unconfirmed = api.unresolved.has(data.id) && canResume(data, policy?.status)
           return (
             <>
@@ -117,7 +118,7 @@ function linkedRecord(payment: Payment, plan: string | undefined, claim: Claim |
 }
 
 function RelatedPayments({ api, payment }: { api: Pick<Api, 'paymentsFor'>; payment: Payment }) {
-  const payments = useResource('related:' + payment.referenceId, () => api.paymentsFor(payment.referenceId))
+  const payments = useResource('related:' + payment.referenceId, (signal) => api.paymentsFor(payment.referenceId, signal))
   return (
     <Async resource={payments} what="related payments" rows={2}>
       {(history) => <Related history={history} payment={payment} />}

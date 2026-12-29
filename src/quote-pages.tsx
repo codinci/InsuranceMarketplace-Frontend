@@ -9,13 +9,12 @@ import {
   link,
   money,
   type Api,
-  type Catalogue,
   type PlanDetail,
   type Profile,
   type Quote,
   type Relationship,
 } from './dashboard-data'
-import { ageLimits, Async, Facts, InsurerTag, PageHead, PhotoCredits, PremiumFacts, SectionHead, Terms, type Resource } from './dashboard-parts'
+import { ageLimits, Async, Facts, InsurerTag, PageHead, PhotoCredits, PremiumFacts, SectionHead, Terms, useNames, type Resource } from './dashboard-parts'
 import { Check, Choice, Field, FormAlert, SexChoice, useErrorFocus, useMounted } from './forms'
 import { insurerTheme } from './insurer-theme'
 import {
@@ -40,6 +39,8 @@ import {
   type Person,
 } from './journey'
 import { ProfileForm } from './profile-page'
+import { mark, unmark } from './unsaved'
+import { replacePage } from './workspace'
 
 /* ---------- Get a quote ---------- */
 
@@ -107,6 +108,12 @@ function QuoteForm(props: {
   }, [memory, plan.id, draft])
 
   function change(next: Partial<typeof draft>) {
+    mark({
+      key: `quote:${plan.id}`,
+      text: 'You have not asked for the quote you started.',
+      href: link('plans', plan.id, 'quote'),
+      discard: () => void memory.drafts.delete(plan.id),
+    })
     setDraft((current) => ({ ...current, ...next }))
     setRefused(undefined)
   }
@@ -138,7 +145,11 @@ function QuoteForm(props: {
     try {
       const quote = await props.createQuote(quoteInput(draft, plan, profile))
       done = true
-      if (mounted.current) window.location.hash = link('quotes', quote.id)
+      // Without the quote's address, the answers are all that leads back to it.
+      if (mounted.current) {
+        unmark(`quote:${plan.id}`)
+        window.location.hash = link('quotes', quote.id)
+      }
     } catch (error) {
       setRefused(quoteFailure(asError(error)))
       setTries((n) => n + 1)
@@ -332,16 +343,18 @@ export type QuotePageProps = {
   quote: Resource<Quote>
   plan: Resource<PlanDetail>
   profile: Resource<Profile | null>
-  catalogue?: Catalogue
   day: string
   memory: Memory
-  api: Pick<Api, 'purchase' | 'quote' | 'saveProfile' | 'clear'>
+  api: Pick<Api, 'purchase' | 'quote' | 'saveProfile' | 'clear' | 'names'>
   /** Loads records again after something changed on the server. */
   onChanged: () => void
 }
 
 export function QuotePage(props: QuotePageProps) {
-  const { catalogue, day } = props
+  const { day } = props
+  // The plan names its insurer. Only without it, as when it is no longer on sale, does the name come from the list.
+  const code = props.plan.state === 'error' && props.quote.state === 'ready' ? props.quote.data.insurerCode : ''
+  const catalogue = useNames(props.api, code ? [code] : [])
   return (
     <>
       <PageHead title="Your quote" back={{ href: link('plans'), text: 'All plans' }} />
@@ -573,9 +586,20 @@ function PurchaseForm(props: Omit<QuotePageProps, 'quote' | 'plan' | 'profile'> 
   const errors: Errors = tries ? missing : {}
 
   function rename(index: number, next: Partial<Name>) {
+    mark({
+      key: `names:${quote.id}`,
+      text: 'You have not bought the policy you entered names for.',
+      href: link('quotes', quote.id),
+      discard: () => void memory.names.delete(quote.id),
+    })
     setNames(names.map((name, i) => (i === index ? { ...name, ...next } : name)))
     // A confirmation covers the names as they were read.
     setChecked(false)
+  }
+
+  function forgetNames() {
+    memory.names.delete(quote.id)
+    unmark(`names:${quote.id}`)
   }
 
   async function submit(event: FormEvent) {
@@ -603,10 +627,11 @@ function PurchaseForm(props: Omit<QuotePageProps, 'quote' | 'plan' | 'profile'> 
         declaration: { preExistingConditions: conditions === 'yes', accepted },
       })
       done = true
-      memory.names.delete(quote.id)
+      forgetNames()
       memory.drafts.delete(quote.planId)
+      unmark(`quote:${quote.planId}`)
       // Replaced, so going back does not return to a quote that is already used.
-      if (mounted.current) window.location.replace(link('policies', policy.id, 'pay'))
+      if (mounted.current) replacePage(link('policies', policy.id, 'pay'))
       else props.onChanged()
     } catch (cause) {
       const error = asError(cause)
@@ -620,7 +645,7 @@ function PurchaseForm(props: Omit<QuotePageProps, 'quote' | 'plan' | 'profile'> 
         // The quote's own status says whether a policy was created.
         const latest = await api.quote(quote.id).catch(() => undefined)
         if (latest && latest.status !== 'OPEN') {
-          if (latest.status === 'USED') memory.names.delete(quote.id)
+          if (latest.status === 'USED') forgetNames()
           props.onChanged()
           return
         }

@@ -17,8 +17,9 @@ import {
 import type { ClaimMemory } from './claims'
 import type { Memory } from './journey'
 import { page, PageBoundary } from './page-loader'
+import { newPlanView, type PlanView } from './plan-finder'
 import { cancelPolicy, parseCompare } from './servicing'
-import { customerTitle, showWhole, SkipLink, useHash, useTitle } from './workspace'
+import { customerTitle, showWhole, SkipLink, UnsavedNotice, usePlace, useTitle } from './workspace'
 import './dashboard.css'
 import './claims.css'
 import './inbox.css'
@@ -75,8 +76,9 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
   const [selectedId, select] = useState<string>()
   const [memory] = useState<Memory>(() => ({ drafts: new Map(), names: new Map() }))
   const [claimMemory] = useState<ClaimMemory>(() => new Map())
+  const [planView] = useState(() => newPlanView())
   const main = useRef<HTMLElement>(null)
-  const hash = useHash()
+  const { hash, leaving, question } = usePlace()
   const route = parseRoute(hash)
   useTitle(customerTitle(route), hash)
   // A message may be about a policy, payment or claim that has changed since it was read. Plans and the profile have not.
@@ -89,12 +91,6 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
   const current = route.section === 'quotes' ? 'plans' : route.section
   // Reloading a page with a form on it would discard the answers.
   const hasForm = route.section === 'quotes' || ['quote', 'edit', 'new', 'claim', 'cancel'].includes(route.action ?? '')
-
-  // The next person to sign in on this tab should not land on this person's page.
-  useEffect(
-    () => () => window.history.replaceState(null, '', window.location.pathname + window.location.search),
-    [],
-  )
 
   return (
     <div className="dash" onPointerDown={prepare} onMouseOver={prepare} onFocus={prepare}>
@@ -132,13 +128,14 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
         </div>
       </header>
       <main className="dash-main" ref={main} onFocus={showWhole}>
+        {!hasForm && <UnsavedNotice />}
         <PageBoundary place={hash}>
           {route.section === 'inbox' ? (
             <Opened hash={hash} main={main}>
               <InboxPage key={version} fetcher={authFetch} />
             </Opened>
           ) : (
-            <View key={version} {...{ api, route, user, onLogout, selectedId, select, memory, claimMemory, hash, main }} />
+            <View key={version} {...{ api, route, user, onLogout, selectedId, select, memory, claimMemory, planView, hash, main }} />
           )}
         </PageBoundary>
         {!hasForm && (
@@ -146,16 +143,19 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
             <button
               type="button"
               className="dash-link"
-              onClick={() => {
-                api.clear()
-                setVersion(version + 1)
-              }}
+              onClick={() =>
+                leaving(() => {
+                  api.clear()
+                  setVersion(version + 1)
+                })
+              }
             >
               <RotateCw size={15} aria-hidden="true" /> Refresh
             </button>
           </div>
         )}
       </main>
+      {question}
     </div>
   )
 }
@@ -177,6 +177,8 @@ function Arrive({ hash, main }: Place) {
   useEffect(() => {
     // Both need the page laid out. In the next frame that happens once, and not again for each record that is here.
     const frame = requestAnimationFrame(() => {
+      // On a slow phone someone can be in a field before this frame comes, and would lose the letters they typed.
+      if (main.current?.querySelector('input:focus, select:focus, textarea:focus')) return
       window.scrollTo(0, 0)
       main.current?.querySelector('h1')?.focus({ preventScroll: true })
     })
@@ -194,6 +196,7 @@ type ViewProps = {
   select: (id: string) => void
   memory: Memory
   claimMemory: ClaimMemory
+  planView: PlanView
 }
 
 const cancel = (policyId: string) => cancelPolicy(authFetch, policyId)
@@ -208,27 +211,23 @@ function View({ hash, main, ...props }: ViewProps & Place) {
 }
 
 /** Loads what the current page needs and hands it to a view that only draws. */
-function usePage({ api, route, user, onLogout, selectedId, select, memory, claimMemory }: ViewProps): ReactNode {
+function usePage({ api, route, user, onLogout, selectedId, select, memory, claimMemory, planView }: ViewProps): ReactNode {
   const { section, id, action } = route
   // Part of the key of every record that a profile, purchase, payment or claim can change.
   const [revision, setRevision] = useState(0)
   const onChanged = useCallback(() => setRevision((n) => n + 1), [])
   const day = today()
   // Each page asks only for what it shows. The gateway allows two requests a second once a burst is spent.
-  const needsPolicies = section === 'overview' || (section === 'policies' && !id) || (section === 'payments' && !!id)
-  const needsClaims =
-    section === 'overview' ||
-    (section === 'claims' && !action) ||
-    (section === 'policies' && !!id && (!action || action === 'cancel')) ||
-    (section === 'payments' && !!id)
-  const needsNames = section !== 'account' && !(section === 'claims' && !action) && !(section === 'payments' && !id)
+  const needsPolicies = section === 'overview' || (section === 'policies' && !id)
+  const needsClaims = (section === 'claims' && !id && !action) || (section === 'policies' && !!id && (!action || action === 'cancel'))
   const policies = useResource(`policies:${needsPolicies}:${revision}`, needsPolicies ? api.policies : never)
   const claims = useResource(`claims:${needsClaims}:${revision}`, needsClaims ? api.claims : never)
-  const catalogue = useResource(`catalogue:${needsNames}`, needsNames ? api.catalogue : never)
+  const isOverview = section === 'overview'
+  const recentClaims = useResource(`recent-claims:${isOverview}:${revision}`, isOverview ? api.recentClaims : never)
   const [paymentPages, setPaymentPages] = useState(1)
   const policyRef = section === 'policies' && !action ? id : undefined
   const listsPayments = section === 'payments' && !id
-  const needsPayments = section === 'overview' || listsPayments
+  const needsPayments = isOverview || listsPayments
   // Payouts and refunds arrive without the customer doing anything here, so opening the list reads it again. This has
   // to stay above the read below, which runs right after it.
   useLayoutEffect(() => {
@@ -236,38 +235,48 @@ function usePage({ api, route, user, onLogout, selectedId, select, memory, claim
   }, [api, listsPayments])
   const payments = useResource(
     `payments:${policyRef ?? (needsPayments && section)}:${revision}:${paymentPages}`,
-    policyRef ? () => api.paymentsFor(policyRef) : needsPayments ? () => api.payments(paymentPages) : never,
+    policyRef
+      ? (signal) => api.paymentsFor(policyRef, signal)
+      : needsPayments
+        ? (signal) => api.payments(paymentPages, signal)
+        : never,
   )
 
   const owned = sortPolicies(dataOf(policies) ?? [], day)
   const policyId =
     section === 'policies'
-      ? action
-        ? undefined
-        : id
-      : section === 'overview'
+      ? policyRef
+      : isOverview
         ? (owned.find((policy) => policy.id === selectedId) ?? owned[0])?.id
         : undefined
-  const detail = useResource(`policy:${policyId}:${revision}`, policyId ? () => api.policy(policyId) : never)
+  const detail = useResource(`policy:${policyId}:${revision}`, policyId ? (signal) => api.policy(policyId, signal) : never)
 
   const quoteId = section === 'quotes' ? id : undefined
-  const quote = useResource(`quote:${quoteId}:${revision}`, quoteId ? () => api.quote(quoteId) : never)
+  const quote = useResource(`quote:${quoteId}:${revision}`, quoteId ? (signal) => api.quote(quoteId, signal) : never)
   const planId = section === 'plans' ? id : dataOf(quote)?.planId
-  const plan = useResource(`plan:${planId}`, planId ? () => api.plan(planId) : never)
+  const plan = useResource(`plan:${planId}`, planId ? (signal) => api.plan(planId, signal) : never)
   const needsProfile = section === 'account' || section === 'quotes' || action === 'quote'
   const profile = useResource(`profile:${needsProfile}:${revision}`, needsProfile ? api.profile : never)
+
+  // The plan list reads its own pages. Pages about a policy ask for its insurer's, and a plan names itself.
+  const isNew = isOverview && dataOf(policies)?.length === 0
+  const codes = [...new Set(policyRef ? [dataOf(detail)?.insurerCode ?? ''] : owned.map((policy) => policy.insurerCode))].sort().filter(Boolean)
+  const catalogue = useResource(
+    `catalogue:${isNew ? 'some' : codes.join()}`,
+    isNew ? api.somePlans : codes.length ? (signal) => api.names(codes, signal) : never,
+  )
   const names = dataOf(catalogue)
 
   switch (section) {
     case 'policies':
       if (id && action === 'pay') {
-        return <PayPage key={id} policyId={id} {...{ api, day, onChanged }} catalogue={names} />
+        return <PayPage key={id} policyId={id} {...{ api, day, onChanged }} />
       }
       if (id && action === 'cancel') {
-        return <CancelPage key={id} policyId={id} {...{ api, cancel, claims, onChanged }} catalogue={names} />
+        return <CancelPage key={id} policyId={id} {...{ api, cancel, claims, onChanged }} />
       }
       if (id && action === 'claim') {
-        return <NewClaimPage key={id} policyId={id} {...{ api, day, onChanged }} memory={claimMemory} catalogue={names} />
+        return <NewClaimPage key={id} policyId={id} {...{ api, day, onChanged }} memory={claimMemory} />
       }
       return id ? (
         <PolicyPage {...{ detail, claims, payments, day }} catalogue={names} />
@@ -275,42 +284,42 @@ function usePage({ api, route, user, onLogout, selectedId, select, memory, claim
         <PoliciesPage policies={policies} catalogue={names} day={day} />
       )
     case 'claims':
-      if (action === 'new') return <NewClaimPage {...{ api, day, onChanged }} memory={claimMemory} catalogue={names} />
+      if (action === 'new') return <NewClaimPage {...{ api, day, onChanged }} memory={claimMemory} />
       if (id && action === 'edit') {
-        return <EditClaimPage key={id} claimId={id} {...{ api, day, onChanged }} memory={claimMemory} catalogue={names} />
+        return <EditClaimPage key={id} claimId={id} {...{ api, day, onChanged }} memory={claimMemory} />
       }
       return id ? (
         <ClaimRecord
           key={id}
           claimId={id}
           {...{ api, day, onChanged }}
-          listed={dataOf(claims)?.find((claim) => claim.id === id)?.status}
+          listed={api.listedStatus(id)}
         />
       ) : (
         <ClaimsPage claims={claims} />
       )
     case 'payments':
       return id ? (
-        <PaymentDetailPage key={id} paymentId={id} {...{ api, policies, claims }} catalogue={names} />
+        <PaymentDetailPage key={id} paymentId={id} api={api} />
       ) : (
         <PaymentsPage payments={payments} onMore={() => setPaymentPages((pages) => pages + 1)} />
       )
     case 'quotes':
-      return <QuotePage key={id} {...{ user, quote, plan, profile, day, memory, api, onChanged }} catalogue={names} />
+      return <QuotePage key={id} {...{ user, quote, plan, profile, day, memory, api, onChanged }} />
     case 'plans':
       if (id && action === 'quote') {
         return <QuoteFormPage key={id} {...{ plan, profile, day, memory }} createQuote={api.createQuote} />
       }
       if (action === 'compare') {
-        return <ComparePage ids={parseCompare(window.location.hash) ?? []} catalogue={catalogue} loadPlan={api.plan} />
+        return <ComparePage ids={parseCompare(window.location.hash) ?? []} api={api} />
       }
-      return id ? <PlanPage plan={plan} /> : <PlansPage catalogue={catalogue} />
+      return id ? <PlanPage plan={plan} /> : <PlansPage api={api} view={planView} />
     case 'account':
       if (action === 'edit') {
         return <ProfilePage {...{ user, profile, day, memory, onSaved: onChanged }} save={api.saveProfile} />
       }
       return <AccountPage user={user} profile={profile} onLogout={onLogout} />
     default:
-      return <Overview {...{ user, policies, claims, payments, catalogue, detail, selectedId, day }} onSelect={select} />
+      return <Overview {...{ user, policies, payments, catalogue, detail, selectedId, day }} claims={recentClaims} onSelect={select} />
   }
 }

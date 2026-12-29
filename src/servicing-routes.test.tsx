@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import Dashboard from './Dashboard'
 import { shiftDay, today } from './dashboard-data'
+import { pageOf } from './test-pages'
 
 const net = vi.hoisted(() => ({ fetch: (_path: string, _init?: RequestInit): Promise<Response> => Promise.reject() }))
 vi.mock('./auth', () => ({ authFetch: (path: string, init?: RequestInit) => net.fetch(path, init) }))
@@ -35,10 +36,10 @@ it('moves from a payment to its policy, cancels it, and refreshes the lists', as
       return reply(policy)
     }
     if (path.startsWith('/api/v1/policies/p1')) return reply(policy)
-    if (path.startsWith('/api/v1/payments/mine?')) return reply({ content: payments, totalPages: 1 })
+    if (path.startsWith('/api/v1/payments/mine?')) return reply(pageOf(payments))
     if (path.startsWith('/api/v1/payments/')) return reply(payments.find((entry) => path.endsWith(entry.id)))
     if (path.startsWith('/api/v1/payments')) return reply(payments)
-    return reply({ content: path.startsWith('/api/v1/policies') ? [policy] : [], totalPages: 1 })
+    return reply(pageOf(path.startsWith('/api/v1/policies') ? [policy] : []))
   }
   const ui = userEvent.setup()
   window.history.replaceState(null, '', '#/payments')
@@ -66,10 +67,11 @@ it('reaches a payout on an older page and opens its complete history', async () 
     if (path.startsWith('/api/v1/payments')) reads.push(path)
     if (path === '/api/v1/payments/payout') return reply(payout)
     if (path.startsWith('/api/v1/payments/mine?')) {
-      return reply({ content: [path.includes('page=0') ? payment('newer', 'CLM-99') : payout], totalPages: 2 })
+      const page = path.includes('page=0') ? 0 : 1
+      return reply(pageOf([page ? payout : payment('newer', 'CLM-99')], { page, size: 1, total: 2 }))
     }
     if (path.startsWith('/api/v1/payments?')) return reply([payout])
-    return reply({ content: [], totalPages: 1 })
+    return reply(pageOf([]))
   }
   window.history.replaceState(null, '', '#/payments')
   render(<Dashboard user={user} onLogout={() => {}} />)
@@ -91,9 +93,9 @@ it('reads the payments again each time the list is opened, so a payout that arri
   let status = 200
   const reads: string[] = []
   net.fetch = async (path) => {
-    if (!path.startsWith('/api/v1/payments/mine?')) return new Response(JSON.stringify({ content: [], totalPages: 0 }))
+    if (!path.startsWith('/api/v1/payments/mine?')) return new Response(JSON.stringify(pageOf([])))
     reads.push(path)
-    return new Response(JSON.stringify({ content, totalPages: 1 }), { status })
+    return new Response(JSON.stringify(pageOf(content)), { status })
   }
   const ui = userEvent.setup()
   window.history.replaceState(null, '', '#/payments')
@@ -125,10 +127,10 @@ it('keeps the payments on screen while older ones load or fail, then goes on at 
   const older: ((response: Response) => void)[] = []
   const reads: string[] = []
   net.fetch = async (path) => {
-    if (!path.startsWith('/api/v1/payments/mine?')) return new Response(JSON.stringify({ content: [], totalPages: 0 }))
+    if (!path.startsWith('/api/v1/payments/mine?')) return new Response(JSON.stringify(pageOf([])))
     reads.push(path)
     if (path.includes('page=1')) return new Promise((answer) => older.push(answer))
-    return new Response(JSON.stringify({ content: [payment('4'), payment('3')], totalPages: 2 }))
+    return new Response(JSON.stringify(pageOf([payment('4'), payment('3')], { size: 2, total: 4 })))
   }
   const ui = userEvent.setup()
   window.history.replaceState(null, '', '#/payments')
@@ -145,7 +147,7 @@ it('keeps the payments on screen while older ones load or fail, then goes on at 
   expect(screen.getByRole('link', { name: /CLM-3/ })).toBeTruthy()
   await ui.click(screen.getByRole('button', { name: 'Try again' }))
   await waitFor(() => expect(older).toHaveLength(2))
-  older[1]!(new Response(JSON.stringify({ content: [payment('2'), payment('1')], totalPages: 2 })))
+  older[1]!(new Response(JSON.stringify(pageOf([payment('2'), payment('1')], { page: 1, size: 2 }))))
   const next = await screen.findByRole('link', { name: /CLM-2/ })
   await waitFor(() => expect(document.activeElement).toBe(next))
   expect(screen.getAllByRole('link', { name: /CLM-/ })).toHaveLength(4)
@@ -155,14 +157,14 @@ it('keeps the payments on screen while older ones load or fail, then goes on at 
 })
 
 it('keeps the plans a customer picks while they browse, and leads to the comparison', async () => {
-  const plan = (id: string) => ({ id, code: id, name: `Plan ${id}`, productName: '', currency: 'KES', saleTo: null, modules: [] })
+  const plan = (id: string) => ({ id, insurerCode: 'ACACIA', code: id, name: `Plan ${id}`, productName: '', currency: 'KES', saleTo: null, modules: [] })
   net.fetch = async (path) => {
     const content = path.startsWith('/api/v1/plans?')
       ? ['a', 'b', 'c', 'd'].map(plan)
       : path.startsWith('/api/v1/insurers')
         ? [{ id: 'i1', code: 'ACACIA', name: 'Acacia Assurance' }]
         : []
-    return new Response(JSON.stringify({ content, totalPages: 1 }))
+    return new Response(JSON.stringify(pageOf(content)))
   }
   const ui = userEvent.setup()
   window.history.replaceState(null, '', '#/plans')
@@ -185,7 +187,7 @@ it('returns to the chosen part of a policy when the customer goes back', async (
     const reply = (body: unknown) => new Response(JSON.stringify(body))
     if (path.startsWith('/api/v1/policies/p1')) return reply(policy)
     if (path.startsWith('/api/v1/payments')) return reply([])
-    return reply({ content: path.startsWith('/api/v1/policies') ? [policy] : [], totalPages: 1 })
+    return reply(pageOf(path.startsWith('/api/v1/policies') ? [policy] : []))
   }
   const ui = userEvent.setup()
   window.history.replaceState(null, '', '#/policies/p1')

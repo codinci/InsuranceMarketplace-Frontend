@@ -7,7 +7,7 @@ import { followUp, loadInbox, readable } from './inbox-data'
 
 export function InboxPage({ fetcher }: { fetcher: Fetcher }) {
   const [page, setPage] = useState(0)
-  const inbox = useResource(`inbox:${page}`, () => loadInbox(fetcher, page))
+  const inbox = useResource(`inbox:${page}`, (signal) => loadInbox(fetcher, page, signal))
   const list = useRef<HTMLDivElement>(null)
   const turned = useRef(false)
   const ready = inbox.state === 'ready'

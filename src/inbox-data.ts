@@ -1,5 +1,6 @@
 /** The customer inbox API. */
 import { DashboardError, formatDate, money, type Fetcher, type Section } from './dashboard-data'
+import { parsePage, record } from './paging'
 
 export type Notification = {
   id: string
@@ -14,30 +15,34 @@ export type InboxPageData = { content: Notification[]; page: number; totalPages:
 
 const INBOX_SIZE = 20
 
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
 const isText = (value: unknown): value is string => typeof value === 'string'
 
 /** One page of the signed-in customer's notifications, newest first. The server takes the customer from the token. */
-export async function loadInbox(fetcher: Fetcher, page: number): Promise<InboxPageData> {
+export async function loadInbox(fetcher: Fetcher, page: number, signal?: AbortSignal): Promise<InboxPageData> {
   let response: Response
   try {
-    response = await fetcher(`/api/v1/notifications?page=${page}&size=${INBOX_SIZE}`)
+    const path = `/api/v1/notifications?page=${page}&size=${INBOX_SIZE}`
+    response = signal ? await fetcher(path, { signal }) : await fetcher(path)
   } catch {
     throw new DashboardError(0)
   }
-  const body = record(await response.json().catch(() => null))
-  if (!response.ok) throw new DashboardError(response.status, isText(body.code) ? body.code : '')
-  if (!Array.isArray(body.content) || typeof body.totalPages !== 'number') throw new DashboardError(502)
+  const body: unknown = await response.json().catch(() => null)
+  if (!response.ok) {
+    const { code } = record(body)
+    throw new DashboardError(response.status, isText(code) ? code : '')
+  }
+  // A message that cannot be read is left out below, so any record will do here.
+  const found = parsePage(body, page, () => true)
+  if (!found) throw new DashboardError(502)
   return {
-    content: body.content.map(record).flatMap(({ id, type, subject, body: text, sentAt, emailedAt }) =>
+    content: found.content.map(record).flatMap(({ id, type, subject, body: text, sentAt, emailedAt }) =>
       isText(id) && isText(type) && isText(subject) && isText(text) && isText(sentAt)
         ? [{ id, type, subject, body: text, sentAt, ...(isText(emailedAt) && { emailedAt }) }]
         : [],
     ),
     page,
-    totalPages: body.totalPages,
-    totalElements: typeof body.totalElements === 'number' ? body.totalElements : 0,
+    totalPages: found.totalPages,
+    totalElements: found.totalElements,
   }
 }
 

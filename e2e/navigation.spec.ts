@@ -1,21 +1,11 @@
 /** Finding the way with tab titles, the keyboard, Back and direct links, in both workspaces. */
 import { type Page } from '@playwright/test'
-import { ENTRY, expect, expectFocusInView, signIn, test } from './fixtures'
+import { ENTRY, expect, expectFocusInView, isWebKit, signIn, tabTo, test } from './fixtures'
 import { CLAIM, POLICY, PREMIUM, RESET_TOKEN, UNPAID } from './gateway'
 
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name, level: 1 })
 const skip = (page: Page) => page.getByRole('link', { name: 'Skip to main content' })
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Main' })
-
-/** Tabs forward until this has the focus. Fails if it takes more stops than a person would put up with. */
-async function tabTo(page: Page, role: 'link' | 'button' | 'radio' | 'checkbox' | 'textbox', name: string | RegExp, most = 40) {
-  const target = page.getByRole(role, { name }).first()
-  for (let i = 0; i <= most; i++) {
-    if (await target.evaluate((element) => element === document.activeElement)) return
-    await page.keyboard.press('Tab')
-  }
-  throw new Error(`Tab did not reach ${name} in ${most} stops`)
-}
 
 test('every customer page has its own title, which names nobody and nothing on it', async ({ page }) => {
   await page.goto('/')
@@ -149,6 +139,11 @@ for (const { who, address, title, first } of WORKSPACES) {
       await expect(page).toHaveTitle(`${title} | Miale`)
 
       await page.keyboard.press('Tab')
+      if (isWebKit(page) && process.platform !== 'linux') {
+        // WebKit on Linux includes ordinary links in the Tab order.
+        expect(await page.evaluate(() => !!document.activeElement?.closest('main') && !document.activeElement.matches('a'))).toBe(true)
+        await page.locator('main a').first().focus()
+      }
       await expect(page.locator('main a').first()).toBeFocused()
       await expect(page.getByRole('main')).not.toHaveAttribute('tabindex')
       await page.keyboard.press('Enter')

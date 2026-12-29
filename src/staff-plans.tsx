@@ -1,7 +1,9 @@
 import { useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { CircleAlert, CircleCheck, Upload } from 'lucide-react'
 import { formatDate, type Insurer } from './dashboard-data'
+import { ConfirmDialog } from './confirm-dialog'
 import { Async, Empty, Facts, PageHead, Pill, SectionHead } from './dashboard-parts'
+import { useAtRisk } from './unsaved'
 import type { User } from './auth'
 import {
   asStaffError,
@@ -15,7 +17,6 @@ import {
   type StaffApi,
 } from './staff-data'
 import {
-  ConfirmDialog,
   NoteBox,
   Pager,
   RefreshButton,
@@ -76,8 +77,8 @@ export function AdminPlansPage({ api, user, insurers }: { api: StaffApi; user: U
   const { busy, run } = useOnce()
   const platform = isPlatformAdmin(user)
   // The server scopes an insurer admin by their token, so no insurer is named for them.
-  const live = useLive(`plans:${status}:${insurerId}:${page}`, () =>
-    api.plans({ status: status || undefined, insurerId: (platform && insurerId) || undefined }, page),
+  const live = useLive(`plans:${status}:${insurerId}:${page}`, (signal) =>
+    api.plans({ status: status || undefined, insurerId: (platform && insurerId) || undefined }, page, signal),
   )
   usePageInRange(live.resource, page, setPage)
   const names = insurers.resource.state === 'ready' ? insurers.resource.data : []
@@ -219,6 +220,7 @@ export function ImportPlanPage({ api, user, insurers }: { api: StaffApi; user: U
   const [note, setNote] = useState<Note>()
   const [picker, setPicker] = useState(0)
   const picks = useRef(0)
+  useAtRisk('The plan document is not imported.', !!file)
   const { busy, run } = useOnce()
 
   /** A check only counts for the file and insurer it was made with. */

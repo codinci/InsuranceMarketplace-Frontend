@@ -58,11 +58,13 @@ async function gateway(input: RequestInfo | URL, init: RequestInit = {}): Promis
     case '/api/v1/notifications':
       return reply({
         content: [{ id: 'n1', type: 'ClaimApproved', subject: 'Claim approved', body: 'Claim CLM-1 was approved.', sentAt: '2026-12-01T08:00:00Z' }],
+        page: 0,
+        size: 20,
         totalPages: 1,
         totalElements: 1,
       })
     default:
-      return reply({ content: [], page: 0, totalPages: 0, totalElements: 0 })
+      return reply({ content: [], page: 0, size: 100, totalPages: 0, totalElements: 0 })
   }
 }
 
@@ -237,7 +239,7 @@ describe('signed-in navigation', () => {
 })
 
 describe('the first page after sign-in', () => {
-  it.each([['/', 5], ['/#/policies/p1', 4]])('asks for its records early and only once, at %s', async (address, count) => {
+  it.each([['/', 4], ['/#/policies/p1', 3]])('asks for its records early and only once, at %s', async (address, count) => {
     window.history.replaceState(null, '', address)
     accessToken = `head.${btoa(JSON.stringify({ roles: ['CUSTOMER'] })).replace(/=+$/, '')}.sign`
     const early = firstReads()
