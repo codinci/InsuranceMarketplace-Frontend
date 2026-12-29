@@ -1,194 +1,124 @@
-# Miale
+# Miale · Insurance marketplace
 
-A responsive React and TypeScript client for [Insurance Marketplace](https://github.com/codinci/InsuranceMarketplace). Customers can compare plans, get a quote, buy individual or family cover and pay for it in a test checkout. They can file and follow up claims, cancel a policy, review payments and read notifications. Insurer staff get their own workspace for claim decisions, plans, team accounts and failed payments. The app uses the gateway for accounts, sessions and password recovery.
+[![Frontend CI](https://github.com/codinci/InsuranceMarketplace-Frontend/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/codinci/InsuranceMarketplace-Frontend/actions/workflows/ci.yml)
+[Run the demo](#run-the-demo) · [Payment recovery](#payment-recovery) · [Performance](#catalogue-performance) · [Architecture](#architecture) · [Verification](#verification) · [Backend](https://github.com/codinci/InsuranceMarketplace)
 
-## See it in two minutes
+Miale connects two sides of an insurance claim. A customer compares cover, pays a premium and submits a claim. An adjuster can request a missing receipt, review the response and approve a payout. Both see what happens next.
 
-With Node 22.12 or later, one command installs what is missing, builds the app and starts a demo. It needs no backend.
+The frontend uses **TypeScript, Preact with React 18 compatibility, and Vite**. Two decisions shape the experience. Customers can start comparing plans before the full catalogue arrives, and a lost payment response never appears as a decline.
+
+The [local demo](#run-the-demo) uses fictional records and simulated payments. Preview [two plans side by side](docs/tour/compare.png) or see the adjuster workspace below.
+
+![Adjuster reviewing an invoice and receipt before approving, requesting information or rejecting a claim](docs/tour/decision.png)
+
+## Run the demo
+
+Use Node.js 22.12 or later and npm. If you already have the repository, run `npm run demo` from its root. Otherwise, clone it first.
 
 ```sh
+git clone https://github.com/codinci/InsuranceMarketplace-Frontend.git
+cd InsuranceMarketplace-Frontend
 npm run demo
 ```
 
-Open http://127.0.0.1:4180/demo and follow the four stops. You play a customer, Amina, and an insurer's adjuster, Baraka. Every person, insurer, policy and amount is made up.
+Open [the local tour](http://127.0.0.1:4180/demo). The command installs missing dependencies, builds the production app and starts a local gateway with fictional records. No account or backend setup is required.
 
-**1. A policy that has not started.** It is paid for, says when cover begins and offers no claim before that day.
+| Stop | What to try | What to look for |
+| --- | --- | --- |
+| 1 · [Policy](docs/tour/upcoming.png) | Open Amina’s paid policy. | Cover starts in 20 days. Filing a claim is unavailable until then. |
+| 2 · [Payment](#payment-recovery) | Decline a payment, then lose the response to a second attempt. | Check the provider ledger after repeating the payment. |
+| 3 · [Customer](docs/tour/claim.png) | Answer the adjuster’s request for a receipt. | The requested action appears above the claim history. |
+| 4 · [Adjuster](docs/tour/decision.png) | Review the receipt as Baraka and confirm the decision. | Return to Amina’s account to follow the payout. |
 
-![The page of a Baobab Lite policy. It is marked Upcoming, and cover starts in 20 days.](docs/tour/upcoming.png)
+<details>
+<summary>How the demo isolates data and what it covers</summary>
 
-**2. A premium that is declined, and one whose answer is lost.** These look alike to a program and are very different for a customer. The [case study](#case-study-a-payment-with-no-answer) below is about this stop.
+The [demo server](demo/server.mjs) adds the guide to the production build as it serves each page. The [simulated gateway](demo/gateway.mjs) keeps separate records in memory for each browser. **Start again** resets them. They expire after an hour of inactivity or when the server stops.
 
-**3. A claim that needs more information.** The insurer's own words come first, and the customer answers with a document.
+The server listens on `127.0.0.1`. File selection substitutes a fictional receipt. Registration, quotes, new claims, cancellations and profile edits require the [full backend](#local-development). Use `npm run demo -- 5000` to change the port. To regenerate the screenshots, install Chromium with `npx playwright install chromium` and run `npm run demo:pictures` in a second terminal with the demo running on its default port.
 
-![A claim marked More information needed, with the insurer's request for a receipt above the details and progress.](docs/tour/claim.png)
+</details>
 
-**4. The same claim from the other side.** The adjuster sees the new receipt, decides, and confirms on a second step. Amina can then follow the payout.
+## Payment recovery
 
-![The adjuster's page with the customer's invoice and receipt, and the choice to approve, ask for information or reject.](docs/tour/decision.png)
+Amina presses **Pay KES 32,130** and the connection drops. The provider may already have charged her. The next action depends on what the frontend can confirm.
 
-The guide also opens a comparison of two plans, where who shares a limit matters as much as the amount:
-
-![Acacia Standard and Baobab Family side by side. Acacia's inpatient limits are per member, and Baobab's are shared.](docs/tour/compare.png)
-
-### What the demo is, and is not
-
-It is the same production build, in front of a small [made-up gateway](demo/gateway.mjs) that keeps its records in memory. The label on top and the guide are added by the [demo server](demo/server.mjs) to the page on its way out. The build in `dist/` holds none of it, and a test checks that.
-
-- **It stays on your computer.** It listens on 127.0.0.1 only, and tells the browser to refuse any request elsewhere. The first run downloads the packages from npm. Photo credits are ordinary links to other sites.
-- **It takes no real details.** Choosing a file fills in a made-up receipt, and the server refuses any other. Registration, quotes, new claims, cancelling and profile details are left out.
-- **Visitors are separate.** Each browser has its own records. **Start again** puts them back, and an hour without use or stopping the demo forgets them.
-- **It is not the backend.** It imitates the answers that the tour needs. The real rules for prices, limits and access live in the [backend](https://github.com/codinci/InsuranceMarketplace).
-
-For another port, run `npm run demo -- 5000`. To make the pictures again, keep the demo running and run `npm run demo:pictures` in a second terminal.
-
-## Case study: a payment with no answer
-
-**What the customer sees.** Amina presses **Pay KES 32,130** and her connection drops. The money may have moved, or it may not. An app that says "Payment failed, try again" invites her to pay twice. One that says nothing leaves her without cover, or thinking that she is.
-
-**The choice.** A refusal and a silence are different facts, so they get different screens and different next steps.
-
-| The provider said no | Nobody answered |
+| Confirmed decline | Response lost |
 | --- | --- |
-| ![Payment declined. Nothing was charged. The button says Try again.](docs/tour/declined.png) | ![We could not confirm your payment. The main button says Check payment status, and a second one says Repeat the same payment.](docs/tour/unconfirmed.png) |
-| Nothing was charged, and the app says so. | It may have gone through, and the app says so. |
-| Trying again is a new payment with a new key. | Checking comes first. Repeating sends the same key, so the provider recognises it. |
+| ![Payment declined with a retry button](docs/tour/declined.png) | ![Unconfirmed payment with a status check and a repeat option](docs/tour/unconfirmed.png) |
+| The provider declined the charge. A retry starts a new attempt with a new idempotency key. | The app offers a status check first. Repeating the payment reuses the original key so the service can recognise the attempt. |
 
-The key is remembered before the request leaves and is dropped only once it is known how the attempt ended. Leaving the page does not lose it. Reloading does, because payment keys are never written to browser storage. The page then reads the payment afresh before it offers to pay.
+[Payment handling](src/pay-page.tsx) records the key in memory before sending the request. It survives navigation within the workspace.
 
-**The test.** A [browser test](e2e/demo.spec.ts) follows the tour: one refusal, one lost answer, one repeat. It expects two keys in three requests, with the last two alike.
+**What happens after a reload?** The key is lost. A fresh read can still show a pending payment while the first request is in flight. The [backend payment service](https://github.com/codinci/InsuranceMarketplace/blob/main/payment-service/src/main/java/com/example/insurance/paymentservice/service/PaymentService.java#L87-L121) locks the payment row, so a second request waits. If the first succeeds, the service rejects a new charge even with a different key.
 
-**The result.** Three requests, one charge. The demo's guide lists what its payment provider saw. This is the end of the same path without the refusal:
+The [browser test](e2e/demo.spec.ts) checks that the three requests use two distinct keys and that the final two share a key. The [simulated provider’s ledger](docs/tour/ledger.png) shows how it recognises a repeat. The demo exercises a simulator. A live integration would also need to reconcile provider charges if the server stopped before recording a result.
 
-![What the payment provider saw: a payment whose answer was lost was charged once, and the same payment sent again was recognised and not charged.](docs/tour/ledger.png)
+## Catalogue performance
 
-This shows that the app does its part. It is a simulated provider, so it says nothing about a real one.
+Opening **Plans** used to fetch and render all 500 plans in the test market. The [plan finder](src/plan-finder.tsx) now renders 50 rows from the first page of 100 and fetches more pages on demand.
 
-**The same idea elsewhere**
+| Opening Plans with 500 plans | Before | After |
+| --- | ---: | ---: |
+| Median time from click to first visible results | 4,448 ms | 831 ms |
+| Requests until network activity settled | 7 | 3 |
+| Data transferred | 257 kB | 55 kB |
 
-- **A list that is not complete proves nothing.** Payments are read 100 at a time. If a premium is missing from the ones read so far, it could be on an older page. The app says "Check payment status" then, and says that a premium is due only once it has seen it unpaid ([premiumState](src/dashboard-data.ts)).
-- **An app that does not load has to say so.** Nothing in the app can report that the app is missing, so a few lines in `index.html` do. Someone who is signed in keeps their session and their page, and never sees a sign-in form in between.
+**First results appeared 81% sooner** in the median of nine visits per build. Chromium simulated a phone with 4× CPU slowdown, 1.6 Mbps download speed and 150 ms latency. This measures when browsing can begin. Searching the entire market still requires reading every page because the gateway lacks text search.
 
-![Miale did not load. Check your connection, then try again.](docs/tour/recovery.png)
+Bundling the finder with the overview avoids an extra request when Plans opens. It added 2.8 kB of JavaScript (+12%) and increased the total transfer for the Acacia overview from 96.7 to 99.7 kB (+3%). The [budget](benchmark/budgets.json) was raised explicitly. The wider run stopped early. This scenario was one of six that completed all nine visits. See the [method and limitations](benchmark/README.md) and [raw measurements](benchmark/results/2026-12-29-catalogue-large.json).
 
-**A trade-off: Preact in place of React.** Most customers would open this on a phone. The library is now 8.2 kB of the download with gzip. The price is staying with what React 18 offers, pointing the test tools at the same copy of Preact, and checking that each React package works with it. Swapping back means changing two lines in `package.json` and the build's chunk and test settings. The [benchmark](benchmark/README.md) measured this change together with on-demand pages, smaller photos and a smaller font: a first visit to the overview went from 226 to 91 kB. It cannot say how much of that is Preact's. That was measured before the backend merged some lists into one. The same visit now takes 100 kB, with more of the app's checks and safeguards in it.
+## Architecture
+
+| Concern | Design decision | Evidence |
+| --- | --- | --- |
+| Routing | Hash routes support deep links without server-side route rewrites. The workspace owns Back, focus restoration and unsaved changes. | [Workspace](src/workspace.tsx) · [Navigation tests](e2e/navigation.spec.ts) |
+| Server state | Views share in-flight reads and cache successful responses. The data layer invalidates stale entries and cancels shared reads when the last consumer leaves. | [Data layer](src/dashboard-data.ts) |
+| Startup | Prerender sign-in and show a [recovery screen](docs/tour/recovery.png) if the application script fails. | [Entry point](index.html) · [Recovery tests](e2e/recovery.spec.ts) |
+| Session | Keep access tokens in memory and coordinate sign-out across tabs. | [Session handling](src/auth.ts) |
+| Incomplete data | Validate page totals and records. A missing premium on a partial list cannot establish that money is owed. | [Pagination](src/paging.ts) · [Data tests](src/dashboard-data.test.ts) |
+| Accessibility | Skip links bypass menus. Keyboard tests check that fixed bars leave focused controls visible at narrow widths. | [Accessibility tests](e2e/accessibility.spec.ts) · [Unsaved forms](e2e/unsaved.spec.ts) |
+| Page weight | Load pages on intent and enforce transfer and request budgets in CI. | [Budget checks](e2e/budgets.spec.ts) |
+
+Preact keeps the runtime small at the cost of checking React library compatibility. An [earlier benchmark](benchmark/README.md) measured a drop from 226.1 to 91.4 kB on the first overview visit. That change also included lazy loading, smaller photos and a smaller font, so the measurement cannot isolate Preact’s contribution.
 
 ## Local development
 
-Use Node 22 and npm. [.nvmrc](.nvmrc) holds the exact version that CI uses. Start the backend following its README, using port 18081 for the gateway. In this folder run:
+For registration, quotes and live API calls, start the [backend](https://github.com/codinci/InsuranceMarketplace#readme) with its gateway on port 18081. Use the Node.js version in [.nvmrc](.nvmrc) and run these commands in the frontend repository.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the local URL Vite prints. For a gateway on port 8080, set `MIALE_GATEWAY=http://127.0.0.1:8080` in the shell before starting Vite. The dev server proxies relative `/api` requests and preserves the original host. A deployed build needs a same-origin reverse proxy for these routes.
+Open the localhost URL that Vite prints. For a gateway on port 8080, set `MIALE_GATEWAY=http://127.0.0.1:8080` in the shell before starting Vite. The dev server proxies relative `/api` requests and preserves the original host. A deployed build needs a same-origin reverse proxy for these routes.
 
 Use fictional data here too. Create an account with a unique email and a 12–72 character password (maximum 72 UTF-8 bytes). Registration signs you in.
 
-## Sessions
-
-Reloading the page or opening another tab keeps the customer signed in. The refresh token is in an `HttpOnly` cookie, which scripts cannot read, and the access token stays in memory. Browser storage holds only a random mark that says a session exists (see [auth.ts](src/auth.ts)). The session ends with **Sign out**, after 7 days without use, when the password is reset, or when the browser drops its session cookies on closing.
-
-- **All tabs share one session.** Signing out in one tab signs out the others. Signing in as somebody else ends the earlier session, and its tabs return to sign-in.
-- **A sign-out without a connection** closes the account on screen at once. The app tells the server when the connection or the page is back.
-- **It needs a backend with `/api/v1/auth/session`** ([ADR-032](https://github.com/codinci/InsuranceMarketplace/blob/main/docs/adr/ADR-032-browser-session-cookie.md)) on the same origin. The backend refuses these requests from any other origin.
-- **In development, open the app at `http://localhost`.** The cookie is `Secure`, and browsers accept that over plain HTTP on localhost only. If yours does not, the backend runbook names a setting for local use.
-
-## Password recovery
-
-Customers choose **Forgot password?** on the sign-in form. The confirmation is the same whether or not the account exists. The emailed link works once, for 30 minutes under the backend's default settings. A new password ends earlier sessions within 15 minutes. Opening a link takes priority over a session already open in that tab. The app removes the token from the address as soon as it loads and keeps it only in memory. Staff ask their administrator instead.
-
-The backend keeps recovery off by default, and the app then says it is unavailable. To try it, turn on the local mail sandbox described in the [backend runbook](https://github.com/codinci/InsuranceMarketplace/blob/main/docs/runbook.md). It needs a backend version with password reset and the notification API. The sandbox never sends real email.
-
-The same sandbox can catch the emails about new inbox messages. They have their own setting, `NOTIFICATION_EMAIL_DELIVERY`, and are off by default. The inbox works without them. Email is the only channel outside the app: there are no text messages or push notifications.
-
-## Member dashboard
-
-The dashboard reads customer data from the gateway under `/api/v1`. It uses the signed-in customer's access token for each request. The **Inbox** beside the account link lists the customer's own notifications, newest first. The backend does not record which ones were read, so there is no unread count. A message reads **Email notice sent** when the backend reports that its mail server accepted a short email about it. That does not mean the email arrived. The email holds no details and links to `#/inbox`, which opens after sign-in. Staff accounts open the staff workspace instead. No sample policies, claims or payments are bundled with the app.
-
-Payments come from one list of everything the customer paid or was paid, read 100 at a time. Opening **Payments** reads the newest ones again, because payouts and refunds arrive without the customer doing anything in the app. While older payments have not been read, the app says a premium is owed only if it has seen that premium unpaid.
-
-Every list is checked before it is used ([paging.ts](src/paging.ts)). The page number, size and totals must agree with each other and with the records, and each record must have the fields the app relies on. Otherwise the page says that it could not load and offers **Try again**. A list that goes on for more than 20 pages, or repeats itself, stops with the same message. The plan list has no such end, see [Finding a plan](#finding-a-plan). A failed or incomplete payment answer never counts as proof that a premium is owed.
-
-A page reads what it shows. The overview reads the 100 newest claims and says so when there are more. It reads plan names only for the insurers the customer has cover with. Every plan is read only for a search. A page that was read once opens again without a request. Leaving a page stops the reads that only it was waiting for.
-
-Policy cards and plan listings take their photo and accents from the insurer code. An insurer without a theme gets a neutral one. See the [insurer themes and photo credits](BRAND.md#insurer-themes).
-
-## Finding a plan
-
-The market can have any number of insurers and plans. **Plans** shows the first 50 as soon as the first page of 100 is here, and says how many there are in all ([plan-finder.tsx](src/plan-finder.tsx)).
-
-- **Show more plans** adds 50 and moves the focus to the first new one.
-- **Insurer** reads the list of that insurer alone.
-- **Search** appears when there are more than 12 plans. Every word has to be in the plan's name, its insurer or the parts of its cover, as the row shows them. Capitals and accents do not matter. It never looks at prices or limits, because the list has none.
-- **A search is not over until every plan was seen.** The gateway cannot search, so the app reads the rest of the list and shows what matches meanwhile, with "2 matching plans so far. 300 of 500 plans searched…". "No plans match" appears only after the last page. If a page fails, what was found stays, and **Try again** goes on from there.
-- **The list can change while it is read.** A plan that comes or goes moves the others to different pages, where one could be missed. The totals or a repeated plan give that away, and the app then reads the list again.
-- **A very long list takes its time.** The gateway allows 100 requests at once and two a second after that. After 50 pages the app asks for one a second, so other pages still open.
-- **Ticked plans are never hidden.** When a filter leaves one out, a line above the list says so and can remove it. The choices, the filters and the length of the list are still there after Back, until the customer signs out.
-
-The comparison page reads the plans in its link, and the lists of their insurers to be sure that they are still on sale. A plan's own page would also open before and after its sale.
-
-## Buying cover
-
-Register a new customer with fictional details, then:
-
-1. Open a plan and choose **Get a quote**. Pick who to cover, a start date from tomorrow up to 60 days ahead, and the benefit levels that plan offers.
-2. Review the insurer's price, its breakdown and how long it is held. Changing any detail needs a new quote.
-3. Add an insurance profile if the account has none. It can also be added or edited under **Account**. The main member's date of birth and sex must match it. The server only returns a masked national ID, so any edit asks for the full ID again.
-4. Confirm each member's name, answer the health question and accept the terms. Nothing is ticked in advance.
-5. Pay the premium. The provider is a simulator, so no money moves. **Make this test payment fail** shows a declined payment.
-
-A policy that is not paid within 24 hours is cancelled under the backend's default settings. Until then, reopen it under **Policies** to pay. A paid policy can have a future start date and shows as Upcoming.
-
-The app never resends a change by itself. If the answer to a payment is lost, it checks the payment first, and repeating that payment reuses its idempotency key. If the answer to a purchase is lost, it checks the quote, which can create only one policy.
-
-Answers in unfinished forms, payment keys and personal details stay in memory. Signing out or reloading discards them. The backend has no list of quotes, so keep a quote's address to return to it later.
-
-## Unfinished work
-
-Nothing that someone types is written to the browser's storage ([unsaved.ts](src/unsaved.ts)). The app protects it in other ways:
-
-- **Claims, quotes and names for a policy wait in the open tab.** Other pages say so and offer **Continue** and **Discard**. Leaving the form asks nothing, because nothing is lost.
-- **A profile, a chosen file and the staff forms go with their page.** The app asks before it leaves them, by a link, with Back or by an address. **Keep editing** returns to the same place in the history.
-- **A reload or closing the tab** makes the browser ask, while there is something to lose. Some browsers ask only after a click or a key press on the page, and phones may not ask at all.
-- **A saved claim draft is on the server.** Claims links to the latest one with the time it was saved, and so does the form that changes it.
-- **Signing out, a session that ends and another tab that signs in as someone else** close the page at once, without a question, and forget the answers.
-
-## Finding your way
-
-- **Every page has its own tab title**, such as **Payments | Miale**. A title names the kind of page and never a person, a policy, an amount or a treatment, because titles end up in the browser's history and on shared screens ([workspace.tsx](src/workspace.tsx)).
-- **The first stop of the Tab key is Skip to main content**, in both workspaces. It moves the focus and leaves the address alone, because the address says which page is open.
-- **Opening a page puts the focus on its heading**, also with Back. A result or an error takes the focus when the button that caused it is gone.
-- **The menu at the bottom of a small or zoomed screen** does not cover what the Tab key reaches. Neither does the bar with the ticked plans above it.
-- **Safari's Tab key passes links by** unless the person turns that on, or presses Option and Tab. That is their choice, so the app leaves it alone. Only the skip link is always a stop. Fields, tick boxes and buttons are too.
-
-## Speed
-
-The sign-in page is drawn while the app is built, and its styles are part of `index.html`. A phone shows it as soon as that one file arrives. The app then takes over the same page. If someone presses **Sign in** before that, the app sends the form once it is ready. The build fails if the page cannot be drawn.
-
-A small script in `index.html` watches the start, because nothing in the app can report that the app is missing. After eight seconds it says that Miale is slow. If the code does not arrive or stops with an error, it says so and offers **Try again**, which reloads the same address. A reset link and a signed-in customer's page both survive that. Someone who opened a reset link or is signed in sees "Opening Miale…" meanwhile, and never the sign-in form. The page forbids the browser to submit a form by itself, so a password cannot leave it without the app, and without JavaScript there is no form at all.
-
-- **Preact stands in for React.** `package.json` points `react` and `react-dom` at Preact's compatible version. Write components as for React 18, and import from `react` as usual. The features new in React 19 are not there.
-- **The first reads start early.** Once a customer's password is accepted or a reloaded page has its session back, the app asks for the records of their first page together with their name. An early answer is used once, within ten seconds, and is dropped as soon as anything changes. [first-reads.ts](src/first-reads.ts) lists the addresses. A test fails if one of them no longer matches what the page reads.
-- **Pages load when they are about to be opened.** Pointing at, touching or focusing a link fetches the code behind it.
-
-- **Weight and requests have a budget.** A pull request fails if a main page transfers over 10% more than [budgets.json](benchmark/budgets.json) says, or asks for one more file or record ([budgets.spec.ts](e2e/budgets.spec.ts)). `npm run budgets:update` writes new numbers after a build, so a reviewer sees every increase in the diff.
-
-The [benchmark](benchmark/README.md) compares two builds on a simulated phone, and has the latest results. Its times come from one computer and are not measurements of real customers. The app collects none.
-
 ## Verification
 
-- `npm test` runs the Vitest suites, including session handling, password recovery, the inbox, claims, policy servicing, the staff workspace and the whole purchase journey against a fake gateway.
-- `npm run build` checks TypeScript and builds the static app in `dist/`.
-- `npm run test:browser` runs the browser tests in [e2e](e2e) against the build in `dist/`, so build first. Run `npx playwright install chromium firefox webkit` once before. They cover a start that fails or is slow, sign-in, a policy, a partial payment list, a declined premium, a claim decision and sign-out, request counts with up to 500 plans and claims, finding and comparing plans among 500 and 2,504 of twenty insurers, the weight of each main page, unfinished forms, tab titles, the way through both workspaces with the keyboard, and the whole demo. They also run axe-core over the main pages at 1280 and 320 pixels. That finds some accessibility problems, and does not replace a pass with a keyboard and a screen reader.
-- `npm run check` runs all of these in turn.
-- **Three engines:** Chromium runs everything. Firefox and WebKit, the engine of Safari, run start-up, navigation, unfinished forms and the plan list, and WebKit the axe-core checks too. The tests keep WebKit's own Tab order. Linux WebKit tabs through links. On Windows and macOS the tests focus ordinary links directly and exercise Enter because Tab can skip them.
-- **Slow startup:** the recovery suite holds the entry script back. In Playwright WebKit it submits with Enter on a real clock, because automated clicks can wait past the eight-second notice. Chromium and Firefox exercise repeated clicks with a controlled clock.
-- **Not checked yet:** a pass with a real screen reader, a physical phone, and Safari itself on a Mac or an iPhone. The checks at 200% zoom use a window of the size that zoom leaves.
-- For a live check, follow the steps under [Buying cover](#buying-cover) with a running backend. Also register, sign out, try a wrong password, then sign in with the correct one and confirm the account name. Reload the page and check that the same page opens. Sign out in one of two tabs and check that the other returns to sign-in.
+From the repository root, install the locked dependencies and browser engines, then run the same checks as [CI](.github/workflows/ci.yml).
 
-The browser tests need no backend. Each one has its own [fictional gateway](e2e/gateway.ts) and fails if the page asks for another site, sends a request that no fixture answers or puts a secret in an address. The tests of the demo use the demo's own server instead, and fail if the page asks for another site or breaks.
+```sh
+npm ci
+npx playwright install --with-deps chromium firefox webkit
+npm run check
+```
 
-[CI](.github/workflows/ci.yml) runs the same steps from the lockfile on every pull request and on `main`. When a browser test fails it keeps a picture with the form fields emptied, and the list of requests without their contents, for seven days.
+| Command | Scope |
+| --- | --- |
+| `npm test` | Vitest and Testing Library cover authentication, purchases, claims, staff decisions and error handling. |
+| `npm run build` | Type-check with TypeScript and generate the production build in `dist/`. |
+| `npm run test:browser` | Run Playwright against that build, including the demo, keyboard navigation, axe checks and performance budgets. |
 
-See the [visual identity](BRAND.md) and [API contracts](https://github.com/codinci/InsuranceMarketplace/tree/main/docs/openapi).
+Chromium runs the full suite. Firefox and WebKit cover startup, navigation, unsaved edits and the catalogue. WebKit also runs accessibility checks. The [test gateway](e2e/gateway.ts) supplies deterministic responses. The demo has its own server. On failure, CI retains [redacted browser evidence](e2e/fixtures.ts) for seven days.
+
+**Manual checks still needed** include a screen reader, a physical phone and Safari on macOS or iOS. The 200% zoom tests simulate the available viewport. For a live integration check, follow [Buying cover](docs/frontend-guide.md#buying-cover) and confirm that signing out in one tab ends the session in a second tab.
+
+## Further reading
+
+- [Sessions](docs/frontend-guide.md#sessions) and [email recovery](docs/frontend-guide.md#password-recovery)
+- [Plan search](docs/frontend-guide.md#finding-a-plan) and [buying cover](docs/frontend-guide.md#buying-cover)
+- [Unsaved work](docs/frontend-guide.md#unfinished-work) and [keyboard navigation](docs/frontend-guide.md#finding-your-way)
+- [Startup and page budgets](docs/frontend-guide.md#speed) and [customer data decisions](docs/customer-pages.md)
+- [Visual identity](BRAND.md) and [API contracts](https://github.com/codinci/InsuranceMarketplace/tree/main/docs/openapi)
