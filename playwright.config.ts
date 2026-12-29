@@ -22,8 +22,9 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', testIgnore: 'demo.spec.ts', use: { ...devices['Desktop Chrome'], viewport } },
-    // Browsers differ in how they report code that did not load and in how the Tab key moves, so both are checked in a second one.
-    { name: 'firefox', testMatch: ['recovery.spec.ts', 'navigation.spec.ts'], use: { ...devices['Desktop Firefox'], viewport } },
+    // Browsers differ in how they report code that did not load, how the Tab key moves and how history works, so these are
+    // checked in a second one.
+    { name: 'firefox', testMatch: ['recovery.spec.ts', 'navigation.spec.ts', 'unsaved.spec.ts'], use: { ...devices['Desktop Firefox'], viewport } },
     // The demo has its own server and gateway, in front of the same build.
     {
       name: 'demo',

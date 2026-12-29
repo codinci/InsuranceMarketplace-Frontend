@@ -1438,3 +1438,52 @@
     animation: none;
   }
 }
+
+/* Confirmation */
+.dash .dash-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 30px;
+  overflow-y: auto;
+}
+.dash .dash-dialog h2 {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+.dash .dash-dialog p {
+  margin-top: 12px;
+}
+.dash-dialog blockquote {
+  margin: 14px 0 0;
+  padding: 14px 18px;
+  border-radius: 4px;
+  background: var(--wash);
+  color: var(--ink);
+}
+.dash-dialog .dash-actions {
+  justify-content: flex-end;
+  margin-top: 26px;
+}
+@media (max-width: 720px) {
+  .dash-dialog .dash-actions button {
+    flex: 1 1 100%;
+  }
+}
+
+/* Answers that are not saved yet, on the pages that do not show them */
+.dash-unsaved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 22px;
+  padding: 12px 24px;
+  border-left: 4px solid var(--honey);
+  background: var(--wash);
+}
+.dash-unsaved p {
+  flex: 1 1 300px;
+}
+.dash-unsaved .dash-link {
+  min-height: 44px;
+}

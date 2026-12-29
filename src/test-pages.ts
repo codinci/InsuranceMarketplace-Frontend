@@ -4,3 +4,6 @@ export function pageOf(content: unknown[], given: { page?: number; size?: number
   const total = given.total ?? page * size + content.length
   return { content, page, size, totalElements: total, totalPages: Math.ceil(total / size) }
 }
+
+/** Whether the browser would ask before it reloads or closes the page. */
+export const asksBeforeReload = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))

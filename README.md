@@ -130,6 +130,16 @@ The app never resends a change by itself. If the answer to a payment is lost, it
 
 Answers in unfinished forms, payment keys and personal details stay in memory. Signing out or reloading discards them. The backend has no list of quotes, so keep a quote's address to return to it later.
 
+## Unfinished work
+
+Nothing that someone types is written to the browser's storage ([unsaved.ts](src/unsaved.ts)). The app protects it in other ways:
+
+- **Claims, quotes and names for a policy wait in the open tab.** Other pages say so and offer **Continue** and **Discard**. Leaving the form asks nothing, because nothing is lost.
+- **A profile, a chosen file and the staff forms go with their page.** The app asks before it leaves them, by a link, with Back or by an address. **Keep editing** returns to the same place in the history.
+- **A reload or closing the tab** makes the browser ask, while there is something to lose. Some browsers ask only after a click or a key press on the page, and phones may not ask at all.
+- **A saved claim draft is on the server.** Claims links to the latest one with the time it was saved, and so does the form that changes it.
+- **Signing out, a session that ends and another tab that signs in as someone else** close the page at once, without a question, and forget the answers.
+
 ## Finding your way
 
 - **Every page has its own tab title**, such as **Payments | Miale**. A title names the kind of page and never a person, a policy, an amount or a treatment, because titles end up in the browser's history and on shared screens ([workspace.tsx](src/workspace.tsx)).
@@ -153,7 +163,7 @@ The [benchmark](benchmark/README.md) compares two builds on a simulated phone, a
 
 - `npm test` runs the Vitest suites, including session handling, password recovery, the inbox, claims, policy servicing, the staff workspace and the whole purchase journey against a fake gateway.
 - `npm run build` checks TypeScript and builds the static app in `dist/`.
-- `npm run test:browser` runs the browser tests in [e2e](e2e) against the build in `dist/`, so build first. Run `npx playwright install chromium firefox` once before. They cover a start that fails or is slow, sign-in, a policy, a partial payment list, a declined premium, a claim decision and sign-out, tab titles, the way through both workspaces with the keyboard, and the whole demo. They also run axe-core over the main pages at 1280 and 320 pixels. That finds some accessibility problems, and does not replace a pass with a keyboard and a screen reader.
+- `npm run test:browser` runs the browser tests in [e2e](e2e) against the build in `dist/`, so build first. Run `npx playwright install chromium firefox` once before. They cover a start that fails or is slow, sign-in, a policy, a partial payment list, a declined premium, a claim decision and sign-out, request counts with up to 500 plans and claims, unfinished forms, tab titles, the way through both workspaces with the keyboard, and the whole demo. They also run axe-core over the main pages at 1280 and 320 pixels. That finds some accessibility problems, and does not replace a pass with a keyboard and a screen reader.
 - `npm run check` runs all of these in turn.
 - **Not checked yet:** a pass with a real screen reader, a physical phone and Safari, where the Tab key skips links unless a setting is on. The checks at 200% zoom use a window of the size that zoom leaves.
 - For a live check, follow the steps under [Buying cover](#buying-cover) with a running backend. Also register, sign out, try a wrong password, then sign in with the correct one and confirm the account name. Reload the page and check that the same page opens. Sign out in one of two tabs and check that the other returns to sign-in.

@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import type { Insurer } from './dashboard-data'
+import { ConfirmDialog } from './confirm-dialog'
 import { Async, Empty, Facts, PageHead, SectionHead } from './dashboard-parts'
 import { Check, Choice, Field, useErrorFocus } from './forms'
+import { useAtRisk } from './unsaved'
 import type { User } from './auth'
 import { asStaffError, isPlatformAdmin, staffErrors, type StaffApi, type StaffInput, type StaffRole } from './staff-data'
-import { ConfirmDialog, NoteBox, RefreshButton, StaleNotice, useOnce, type Live, type Note } from './staff-parts'
+import { NoteBox, RefreshButton, StaleNotice, useOnce, type Live, type Note } from './staff-parts'
 import { InsurerSelect } from './staff-plans'
 
 /* ---------- Insurers ---------- */
@@ -19,6 +21,7 @@ export function InsurersPage({ api, insurers }: { api: StaffApi; insurers: Live<
   const { busy, run } = useOnce()
   const form = useErrorFocus(tries)
   const input = { code: code.trim(), name: name.trim() }
+  useAtRisk('The new insurer is not added.', !!(code || name))
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -125,6 +128,7 @@ export function TeamPage({ api, user, insurers, insurerName }: { api: StaffApi; 
   const [note, setNote] = useState<Note>()
   const { busy, run } = useOnce()
   const form = useErrorFocus(tries)
+  useAtRisk('The new account is not created.', Object.values(draft).some(Boolean))
   const set = (field: keyof Draft) => (value: string) => setDraft((old) => ({ ...old, [field]: value }))
 
   const forPlatform = platform && draft.role === PLATFORM

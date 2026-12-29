@@ -11,6 +11,8 @@ const { user, policies, details, claims, payments, main } = CUSTOMERS.acacia
 export const POLICY = policies.find((policy) => policy.id === main)!
 export const UNPAID = '00000000-0000-4000-8000-000000001900'
 export const PREMIUM = '00000000-0000-4000-8000-000000001901'
+/** The claim that the customer has saved and not sent. */
+export const DRAFT = claims.find((claim) => claim.status === 'DRAFT')!
 export const CLAIM = claims.find((claim) => claim.status === 'UNDER_REVIEW')!
 
 const STAFF = {
@@ -45,6 +47,7 @@ export class Gateway {
   /** Leaves a request without an answer while its query holds this. */
   hold?: string
   premium = 'PENDING'
+  draft = { ...DRAFT }
   claim = { ...CLAIM, amountEligible: 3000, flagged: true }
   private paid = new Map<string, Answer>()
 
@@ -123,7 +126,7 @@ export class Gateway {
   }
 
   private get filed() {
-    if (this.claimCount === undefined) return claims
+    if (this.claimCount === undefined) return claims.map((claim) => (claim.id === DRAFT.id ? this.draft : claim))
     return Array.from({ length: this.claimCount }, (_, i) => ({
       ...claims[i % claims.length]!,
       id: `00000000-0000-4000-8000-${String(800_000 + i).padStart(12, '0')}`,
@@ -148,6 +151,13 @@ export class Gateway {
         return list(this.market.filter((plan) => plan.insurerCode === path.split('/')[2]), url)
       case 'GET /claims':
         return list(this.filed, url)
+      case `GET /claims/${DRAFT.id}`:
+        return [200, this.draft]
+      case `PUT /claims/${DRAFT.id}`:
+        this.draft = { ...this.draft, ...body, updatedAt: new Date().toISOString() }
+        return [200, this.draft]
+      case 'PUT /me/profile':
+        return [200, { ...body, nationalId: undefined, nationalIdMasked: '****6789' }]
       case 'GET /policies':
         return list([{ ...upcoming, ...bought, id: UNPAID }, ...policies], url)
       case `GET /policies/${UNPAID}`:

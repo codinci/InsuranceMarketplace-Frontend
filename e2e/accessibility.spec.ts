@@ -67,6 +67,20 @@ for (const width of [1280, 320]) {
       }
     })
 
+    test('answers that are not saved', async ({ page }) => {
+      await signIn(page, 'customer', `/#/policies/${POLICY.id}/claim`)
+      await page.getByLabel('Describe what happened').fill('Made up')
+      await page.goto('/#/account')
+      await heading(page, 'Account')
+      await expect(page.getByRole('group', { name: 'Not saved yet' })).toBeVisible()
+      await scan(page, 'notice')
+      await page.goto('/#/account/edit')
+      await page.getByLabel('Phone number').fill('+254700000000')
+      await page.goBack()
+      await expect(page.getByRole('dialog', { name: 'Leave without saving?' })).toBeVisible()
+      await scan(page, 'question')
+    })
+
     test('a claim decision', async ({ page }) => {
       await signIn(page, 'staff')
       await heading(page, /queue|claims/i)

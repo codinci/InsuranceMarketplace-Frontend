@@ -8,6 +8,7 @@ import {
   humanise,
   link,
   planName,
+  savedAt,
   type Api,
   type Catalogue,
   type Claim,
@@ -19,6 +20,8 @@ import { ClaimPage, DocumentList } from './claim-view'
 import { claimWindow } from './claim-window'
 import { Check, Choice, Field, FormAlert, useErrorFocus, useMounted } from './forms'
 import { asError, type Errors } from './journey'
+import { mark, unmark, useAtRisk } from './unsaved'
+import { DiscardDialog } from './workspace'
 import {
   addedSinceRequest,
   arrived,
@@ -176,6 +179,7 @@ function DraftForm(props: FormPageProps & {
   const [tries, setTries] = useState(0)
   const [refused, setRefused] = useState<{ message: string; fields: Errors }>()
   const [busy, setBusy] = useState(false)
+  const [discarding, setDiscarding] = useState(false)
   const sending = useRef(false)
   const mounted = useMounted()
   const element = useErrorFocus(tries)
@@ -184,10 +188,22 @@ function DraftForm(props: FormPageProps & {
   const currency = policy?.termsSnapshot?.currency ?? 'KES'
   const errors: Errors = { ...refused?.fields, ...(tries ? claimErrors(form, policy, day) : {}) }
 
+  const markKey = `claim:${memoryKey}`
+  const unsavedText = claim ? 'The changes to your claim are not saved.' : 'The claim you started is not saved.'
   function change(next: Partial<ClaimForm>) {
     const changed = { ...form, ...next }
     entry.form = changed
     memory.set(memoryKey, entry)
+    mark({
+      key: markKey,
+      text: unsavedText,
+      href: claim
+        ? link('claims', claim.id, 'edit')
+        : memoryKey === 'new'
+          ? link('claims', undefined, 'new')
+          : link('policies', memoryKey, 'claim'),
+      discard: () => void memory.delete(memoryKey),
+    })
     setForm(changed)
     setRefused(undefined)
   }
@@ -212,7 +228,10 @@ function DraftForm(props: FormPageProps & {
     try {
       const saved = await saveDraft(api, entry, claimInput(form))
       done = true
-      if (memory.get(memoryKey) === entry) memory.delete(memoryKey)
+      if (memory.get(memoryKey) === entry) {
+        memory.delete(memoryKey)
+        unmark(markKey)
+      }
       props.onChanged()
       if (mounted.current) window.location.hash = link('claims', saved.id)
     } catch (error) {
@@ -367,11 +386,34 @@ function DraftForm(props: FormPageProps & {
           <button className="dash-button" disabled={busy}>
             {busy ? 'Saving…' : 'Save draft and continue'}
           </button>
-          <a className="dash-link" href={props.cancelHref} onClick={() => !sending.current && memory.delete(memoryKey)}>
+          <a
+            className="dash-link"
+            href={props.cancelHref}
+            onClick={(event) => {
+              // While a save is on its way, its answer decides what is kept.
+              if (sending.current || !memory.has(memoryKey)) return
+              event.preventDefault()
+              setDiscarding(true)
+            }}
+          >
             {claim ? 'Discard changes' : 'Cancel'}
           </a>
-          <p>Nothing is sent to your insurer yet. Until you save, your answers stay in this tab only.</p>
+          <p>
+            Nothing is sent to your insurer yet. Until you save, your answers stay in this tab only.
+            {claim && ` The draft that you saved on ${savedAt(claim)} stays as it is.`}
+          </p>
         </div>
+        {discarding && (
+          <DiscardDialog
+            text={unsavedText}
+            onClose={() => setDiscarding(false)}
+            onConfirm={() => {
+              memory.delete(memoryKey)
+              unmark(markKey)
+              window.location.hash = props.cancelHref
+            }}
+          />
+        )}
       </form>
       {policy?.termsSnapshot ? (
         <Terms {...policy.termsSnapshot} aside />
@@ -696,7 +738,7 @@ export function ClaimRecord(props: {
           )}
           {draft && (
             <p>
-              This draft is saved. Your insurer sees it only after you submit it.{' '}
+              This draft was last saved on {savedAt(current!)}. Your insurer sees it only after you submit it.{' '}
               <a href={link('claims', claimId, 'edit')}>Edit details</a>
             </p>
           )}
@@ -930,6 +972,7 @@ function Uploader(props: {
   const [done, setDone] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const mounted = useMounted()
+  useAtRisk('The file you chose is not uploaded.', !!file)
   const type = picked || props.wanted || props.types[0]!
 
   async function send(event: FormEvent) {

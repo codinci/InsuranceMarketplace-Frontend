@@ -18,7 +18,7 @@ import type { ClaimMemory } from './claims'
 import type { Memory } from './journey'
 import { page, PageBoundary } from './page-loader'
 import { cancelPolicy, parseCompare } from './servicing'
-import { customerTitle, showWhole, SkipLink, useHash, useTitle } from './workspace'
+import { customerTitle, showWhole, SkipLink, UnsavedNotice, usePlace, useTitle } from './workspace'
 import './dashboard.css'
 import './claims.css'
 import './inbox.css'
@@ -76,7 +76,7 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
   const [memory] = useState<Memory>(() => ({ drafts: new Map(), names: new Map() }))
   const [claimMemory] = useState<ClaimMemory>(() => new Map())
   const main = useRef<HTMLElement>(null)
-  const hash = useHash()
+  const { hash, leaving, question } = usePlace()
   const route = parseRoute(hash)
   useTitle(customerTitle(route), hash)
   // A message may be about a policy, payment or claim that has changed since it was read. Plans and the profile have not.
@@ -89,12 +89,6 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
   const current = route.section === 'quotes' ? 'plans' : route.section
   // Reloading a page with a form on it would discard the answers.
   const hasForm = route.section === 'quotes' || ['quote', 'edit', 'new', 'claim', 'cancel'].includes(route.action ?? '')
-
-  // The next person to sign in on this tab should not land on this person's page.
-  useEffect(
-    () => () => window.history.replaceState(null, '', window.location.pathname + window.location.search),
-    [],
-  )
 
   return (
     <div className="dash" onPointerDown={prepare} onMouseOver={prepare} onFocus={prepare}>
@@ -132,6 +126,7 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
         </div>
       </header>
       <main className="dash-main" ref={main} onFocus={showWhole}>
+        {!hasForm && <UnsavedNotice />}
         <PageBoundary place={hash}>
           {route.section === 'inbox' ? (
             <Opened hash={hash} main={main}>
@@ -146,16 +141,19 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
             <button
               type="button"
               className="dash-link"
-              onClick={() => {
-                api.clear()
-                setVersion(version + 1)
-              }}
+              onClick={() =>
+                leaving(() => {
+                  api.clear()
+                  setVersion(version + 1)
+                })
+              }
             >
               <RotateCw size={15} aria-hidden="true" /> Refresh
             </button>
           </div>
         )}
       </main>
+      {question}
     </div>
   )
 }

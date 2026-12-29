@@ -18,6 +18,7 @@ import {
   planName,
   policyLabel,
   premiumState,
+  savedAt,
   sortPolicies,
   type Catalogue,
   type Claim,
@@ -558,8 +559,15 @@ export function ClaimsPage({ claims }: { claims: Resource<Claim[]> }) {
         {(items) => {
           if (!items.length) return <Empty title="No claims yet">Claims on your policies will appear here with their progress.</Empty>
           const shown = items.filter((claim) => filter === 'All' || isOpenClaim(claim) === (filter === 'Open'))
+          const saved = (claim: Claim) => Date.parse(claim.updatedAt ?? claim.createdAt)
+          const [draft] = items.filter((claim) => claim.status === 'DRAFT').sort((a, b) => saved(b) - saved(a))
           return (
             <>
+              {draft && (
+                <p>
+                  Your latest draft was saved on {savedAt(draft)} and is not sent yet. <a href={link('claims', draft.id)}>Continue this draft</a>
+                </p>
+              )}
               <div className="dash-filter" role="group" aria-label="Filter claims">
                 {FILTERS.map((name) => (
                   <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)}>

@@ -671,6 +671,9 @@ export function formatTime(value: string): string {
   return `${formatDate(value)}, ${inNairobi(date).toISOString().slice(11, 16)}`
 }
 
+/** When a draft was last saved. An older backend tells only when it was made. */
+export const savedAt = (claim: Claim) => formatTime(claim.updatedAt ?? claim.createdAt)
+
 export function money(amount: number | null | undefined, currency = 'KES'): string {
   if (amount == null) return 'Not set'
   const absolute = Math.abs(amount)

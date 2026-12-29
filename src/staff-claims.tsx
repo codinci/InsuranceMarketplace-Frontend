@@ -8,8 +8,10 @@ import {
   money,
   type ClaimDocument,
 } from './dashboard-data'
+import { ConfirmDialog } from './confirm-dialog'
 import { Async, Empty, Facts, PageHead, Pill, SectionHead } from './dashboard-parts'
 import { Choice, Field, FormAlert, useErrorFocus } from './forms'
+import { useAtRisk } from './unsaved'
 import type { User } from './auth'
 import {
   amountError,
@@ -27,7 +29,6 @@ import {
   type StaffClaim,
 } from './staff-data'
 import {
-  ConfirmDialog,
   Hidden,
   NoteBox,
   Pager,
@@ -403,6 +404,7 @@ function DecisionPanel(props: {
   const [asking, ask] = useState<Decision>()
   const { busy, run } = useOnce()
   const form = useErrorFocus(tries)
+  useAtRisk('Your decision is not sent.', claim.status === 'UNDER_REVIEW' && !!kind)
 
   const confirm = () =>
     run(async () => {

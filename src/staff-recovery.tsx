@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { formatDate, money } from './dashboard-data'
+import { ConfirmDialog } from './confirm-dialog'
 import { Async, Empty, Facts, PageHead, Pill, SectionHead } from './dashboard-parts'
 import { Field, useErrorFocus } from './forms'
 import { newKey } from './journey'
@@ -15,7 +16,6 @@ import {
   type StaffPayment,
 } from './staff-data'
 import {
-  ConfirmDialog,
   NoteBox,
   Pager,
   RefreshButton,

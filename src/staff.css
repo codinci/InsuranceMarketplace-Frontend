@@ -127,33 +127,6 @@
   display: none;
 }
 
-/* Confirmation */
-.staff .staff-dialog {
-  width: min(520px, calc(100vw - 32px));
-  max-width: none;
-  max-height: calc(100dvh - 32px);
-  padding: 30px;
-  overflow-y: auto;
-}
-.staff .staff-dialog h2 {
-  font-size: 22px;
-  overflow-wrap: anywhere;
-}
-.staff .staff-dialog p {
-  margin-top: 12px;
-}
-.staff-dialog blockquote {
-  margin: 14px 0 0;
-  padding: 14px 18px;
-  border-radius: 4px;
-  background: var(--wash);
-  color: var(--ink);
-}
-.staff-dialog .dash-actions {
-  justify-content: flex-end;
-  margin-top: 26px;
-}
-
 /* Plans */
 .staff-plans {
   border-top: 1px solid var(--line);
@@ -229,8 +202,5 @@
   }
   .staff-plans li > button {
     grid-column: 2;
-  }
-  .staff-dialog .dash-actions button {
-    flex: 1 1 100%;
   }
 }
