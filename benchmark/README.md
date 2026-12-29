@@ -43,9 +43,36 @@ The results file records the commit of each build, whether it had uncommitted ch
 | Signed-in content | `content` | The policy card with real data, on a policy's page its limits too, or the first payments |
 | | `photo` | Content, with the card's photo also downloaded |
 | | `complete` | Nothing on the page is still loading |
-| After a click | `claimOpen`, `plansOpen`, `morePayments` | From the click until the claim, the plan list or older payments are on screen |
+| After a click | `claimOpen`, `plansOpen`, `morePayments` | From the click until the claim, the first plans or older payments are on screen |
+| | `insurerPlans`, `lastPlan` | From the click on Plans until the plans of the market's last insurer, or its very last plan, are found. The script chooses the insurer or types the name as soon as a plan is there, and never thinks or scrolls |
 
-"Cold" scenarios open the site and sign in as soon as the form works, as a password manager would. Times count from opening the site. "Click" scenarios wait on the sign-in page until it is quiet, and count from pressing **Sign in**. "Reload" counts from reloading the overview with a warm cache and the session in its cookie. "Large" is a customer with 500 claims and 250 payments in a market of 500 plans.
+"Cold" scenarios open the site and sign in as soon as the form works, as a password manager would. Times count from opening the site. "Click" scenarios wait on the sign-in page until it is quiet, and count from pressing **Sign in**. "Reload" counts from reloading the overview with a warm cache and the session in its cookie. "Large" is a customer with 500 claims and 250 payments in a market of 500 different plans from twenty insurers, some with long names.
+
+## Results for a large catalogue, 29 December 2026
+
+Before is `f18a999`. After is `50c4fcf`, which shows the first plans at once and reads the rest when they are needed. Both met the same new fixtures. **This session is not complete.** It was stopped twice, once after the computer had slept and once to save time, so only six of the fourteen scenarios have their nine visits.
+
+| 500 plans, from the click on Plans | Before | After | Visits to each |
+| --- | --- | --- | --- |
+| First plans on screen | 4448 ms (3586 to 4797) | 831 ms (665 to 886), −81% | [Nine](results/2026-12-29-catalogue-large.json) |
+| Requests until the page is quiet | 7, 257 kB | 3, 55 kB | Nine |
+| Plans of the last insurer | 6472 ms | 1634 ms | [One](results/2026-12-29-catalogue-trial.json), a trial |
+| The last plan of all found | 5207 ms | 2886 ms | One, a trial |
+
+Before, the first plans came together with all the others, so 4448 ms is also the time until the whole market was there. After, nobody waits for that. The nearest thing is a search, which reads every plan. **The two trial rows are single visits** to a build from shortly before `50c4fcf`. They show the size of the difference and are not medians.
+
+| Other pages, nine visits | Before | After | Transferred |
+| --- | --- | --- | --- |
+| Sign-in, usable form | 894 ms | 903 ms | 53.0 → 53.0 kB |
+| Overview, Acacia, complete | 1862 ms | 1909 ms | 96.7 → 99.7 kB (+3%) |
+| Overview, Baobab, complete | 1627 ms | 1537 ms | 114.2 → 117.1 kB (+3%) |
+| Policy, Acacia, complete | 1568 ms | 1535 ms | 94.2 → 97.1 kB (+3%) |
+| Policy, Baobab, complete | 1703 ms | 1644 ms | 111.6 → 114.5 kB (+3%) |
+| Overview, large, complete | 1973 ms | 1976 ms | 230.5 → 233.4 kB (+1%) |
+
+The 3% is 2.8 kB of script for finding plans. It is part of the overview's code, so that Plans opens without waiting for another file. That made the scripts of the overview 12% larger, which is over the budget of 10%. The new budget accepts it. The budget of the large overview also grew by 27 kB of plan names, because the made-up plans now have different and longer ones. The app asks for the same nine records there.
+
+Not measured again: both trial scenarios with nine visits, large payments, the four click scenarios and the warm reload. [The first part](results/2026-12-29-catalogue.json) has the other five scenarios.
 
 ## Results, 29 December 2026
 
@@ -97,7 +124,7 @@ No page grew by 10%. The 2 to 3% is 2.6 kB of script for checking answers and gu
 
 **The policy page's 10% did not come back.** The policy scenarios ran again for nine visits each in [a second session](results/2026-12-29-policy-repeat.json): content went from 1513 to 1485 ms and from 1511 to 1526 ms, and complete changed by −1 to +4%. The first session is shown because it is part of the evidence. What remains is small and real: the plan's name now waits for the policy that says which insurer to ask.
 
-**Plans now loads when it is opened.** Before, the overview had read every plan already, whether or not anyone wanted them. With 500 plans the whole list is still read and drawn at once, which takes 3.7 seconds here. Showing the first page at once would be the next step.
+**Plans now loads when it is opened.** Before, the overview had read every plan already, whether or not anyone wanted them. With 500 plans the whole list was still read and drawn at once, which took 3.7 seconds here. The results above are from the change that ended this. Their fixtures are different, so do not compare the two tables.
 
 ## Earlier results
 
