@@ -103,7 +103,31 @@ export const createCustomers = () => ({
   acacia: customer(1, 'acacia', 'ACACIA', 'STANDARD', 11, ['BAOBAB', 'LITE']),
   baobab: customer(2, 'baobab', 'BAOBAB', 'FAMILY', 13, ['ACACIA', 'PREMIER']),
 })
-export const CUSTOMERS = createCustomers()
+
+/** More plans than two insurers sell: the ones above first, then those of twenty more insurers. */
+export const manyPlans = (count) => {
+  const known = Object.values(PLANS).flat()
+  const more = Array.from({ length: Math.max(0, count - known.length) }, (_, i) => ({
+    ...known[0], id: uuid(700_000 + i), insurerCode: `INSURER_${i % 20}`, code: `PLAN_${i}`, name: `Plan ${i}`,
+  }))
+  return [...known, ...more].slice(0, count)
+}
+export const manyClaims = (claims, count) =>
+  Array.from({ length: count }, (_, i) => ({
+    ...claims[i % claims.length], id: uuid(800_000 + i), claimNumber: `CLM-ACACIA-2026-${String(i).padStart(6, '0')}`,
+  }))
+/** Payments from before the ones a customer has. */
+export const olderPayments = (payments, count) =>
+  Array.from({ length: count }, (_, i) => ({
+    ...payments[0], id: uuid(500_000 + i), createdAt: new Date(Date.UTC(2025, 0, 1) - i * 86_400_000).toISOString(),
+  }))
+
+/** A customer for whom everything is long. The plans are the market as this customer sees it. */
+function large() {
+  const who = customer(3, 'large', 'ACACIA', 'STANDARD', 11, ['BAOBAB', 'LITE'])
+  return { ...who, plans: manyPlans(500), claims: manyClaims(who.claims, 500), payments: [...who.payments, ...olderPayments(who.payments, 247)] }
+}
+export const CUSTOMERS = { ...createCustomers(), large: large() }
 
 /** Answers like the gateway: [status, body]. */
 export function answer(method, url, headers, body) {
@@ -140,8 +164,9 @@ export function answer(method, url, headers, body) {
     if (more === 'documents') return [200, page([{ id: uuid(77), fileName: 'invoice.pdf', docType: 'INVOICE', sizeBytes: 20480, uploadedAt: at(-18) }])]
     return claim ? [200, claim] : [404, {}]
   }
-  if (path === '/api/v1/plans') return [200, page(Object.values(PLANS).flat())]
-  if (area === 'insurers') return [200, page(id ? (PLANS[id] ?? []) : INSURERS)]
+  const plans = who.plans ?? Object.values(PLANS).flat()
+  if (path === '/api/v1/plans') return [200, page(plans)]
+  if (area === 'insurers') return [200, page(id ? plans.filter((entry) => entry.insurerCode === id) : INSURERS)]
   if (path === '/api/v1/payments/mine') return [200, page([...who.payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)))]
   if (area === 'payments') return [200, who.payments.filter((entry) => entry.referenceId === searchParams.get('referenceId'))]
   return [404, { code: 'NOT_FOUND' }]

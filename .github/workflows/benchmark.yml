@@ -1,0 +1,56 @@
+name: Page speed
+
+# Started by hand, on a runner that does nothing else meanwhile. Its times differ from day to day, so they are a trend to
+# look at and never stop a pull request. What can stop one is in e2e/budgets.spec.ts, which CI runs.
+on:
+  workflow_dispatch:
+    inputs:
+      before:
+        description: Commit, tag or branch to compare with
+        default: main
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    name: Nine visits to each build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.before }}
+          path: before
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Build the version to compare with
+        working-directory: before
+        run: npm ci && npm run build
+      - name: Build this version
+        run: npm ci && npm run build
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+      - name: Measure
+        # This shell fails when the benchmark does, and not only when tee does.
+        shell: bash
+        run: node benchmark/run.mjs --out results.json before=before/dist after=dist | tee results.txt
+      - name: Show the medians
+        run: |
+          { echo '```'; cat results.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page-speed
+          path: results.json
+          retention-days: 90

@@ -1,0 +1,170 @@
+{
+  "sign-in": {
+    "bytes": {
+      "html": 7230,
+      "js": 20674,
+      "css": 0,
+      "font": 12680,
+      "image": 11350,
+      "api": 0
+    },
+    "files": 5,
+    "api": 0
+  },
+  "overview, after sign-in": {
+    "bytes": {
+      "html": 0,
+      "js": 22929,
+      "css": 6306,
+      "font": 0,
+      "image": 0,
+      "api": 12310
+    },
+    "files": 4,
+    "api": 9
+  },
+  "a policy, next": {
+    "bytes": {
+      "html": 0,
+      "js": 0,
+      "css": 0,
+      "font": 0,
+      "image": 0,
+      "api": 321
+    },
+    "files": 0,
+    "api": 1
+  },
+  "claims, next": {
+    "bytes": {
+      "html": 0,
+      "js": 0,
+      "css": 0,
+      "font": 0,
+      "image": 0,
+      "api": 0
+    },
+    "files": 0,
+    "api": 0
+  },
+  "a claim, next": {
+    "bytes": {
+      "html": 0,
+      "js": 17741,
+      "css": 0,
+      "font": 0,
+      "image": 0,
+      "api": 5309
+    },
+    "files": 3,
+    "api": 4
+  },
+  "plans, next": {
+    "bytes": {
+      "html": 0,
+      "js": 0,
+      "css": 0,
+      "font": 0,
+      "image": 4922,
+      "api": 1840
+    },
+    "files": 2,
+    "api": 1
+  },
+  "overview, again": {
+    "bytes": {
+      "html": 0,
+      "js": 0,
+      "css": 0,
+      "font": 0,
+      "image": 0,
+      "api": 0
+    },
+    "files": 0,
+    "api": 0
+  },
+  "overview, reload": {
+    "bytes": {
+      "html": 7230,
+      "js": 0,
+      "css": 0,
+      "font": 0,
+      "image": 0,
+      "api": 12310
+    },
+    "files": 1,
+    "api": 9
+  },
+  "long lists: overview, with sign-in": {
+    "bytes": {
+      "html": 7230,
+      "js": 43603,
+      "css": 6306,
+      "font": 12680,
+      "image": 11350,
+      "api": 118610
+    },
+    "files": 9,
+    "api": 9
+  },
+  "long lists: payments, next": {
+    "bytes": {
+      "html": 0,
+      "js": 0,
+      "css": 0,
+      "font": 0,
+      "image": 0,
+      "api": 31715
+    },
+    "files": 0,
+    "api": 1
+  },
+  "long lists: more payments": {
+    "bytes": {
+      "html": 0,
+      "js": 0,
+      "css": 0,
+      "font": 0,
+      "image": 0,
+      "api": 31768
+    },
+    "files": 0,
+    "api": 1
+  },
+  "long lists: plans, next": {
+    "bytes": {
+      "html": 0,
+      "js": 0,
+      "css": 0,
+      "font": 0,
+      "image": 4922,
+      "api": 221868
+    },
+    "files": 2,
+    "api": 5
+  },
+  "staff: queue, with sign-in": {
+    "bytes": {
+      "html": 7230,
+      "js": 64658,
+      "css": 7272,
+      "font": 12680,
+      "image": 11350,
+      "api": 1723
+    },
+    "files": 14,
+    "api": 4
+  },
+  "staff: a claim, next": {
+    "bytes": {
+      "html": 0,
+      "js": 0,
+      "css": 0,
+      "font": 0,
+      "image": 0,
+      "api": 1153
+    },
+    "files": 0,
+    "api": 3
+  }
+}

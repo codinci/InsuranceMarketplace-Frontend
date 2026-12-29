@@ -1,6 +1,6 @@
 /** A fictional gateway that keeps the state of one test. Its records come from the benchmark. No real person is in here. */
 import type { Route } from '@playwright/test'
-import { answer, CUSTOMERS, pageOf, PLANS } from '../benchmark/fixtures.mjs'
+import { answer, CUSTOMERS, manyClaims, manyPlans, olderPayments, pageOf, PLANS } from '../benchmark/fixtures.mjs'
 
 export const PASSWORD = 'a-made-up-password'
 export const RESET_TOKEN = 'Ab_-'.repeat(10) + 'xyz'
@@ -112,26 +112,13 @@ export class Gateway {
     }
   }
 
-  /** The benchmark's plans first, so its policies keep their names. The rest belong to twenty more insurers. */
   private get market() {
-    const known = Object.values(PLANS).flat()
-    const more = Array.from({ length: Math.max(0, (this.plans ?? 0) - known.length) }, (_, i) => ({
-      ...known[0]!,
-      id: `00000000-0000-4000-8000-${String(700_000 + i).padStart(12, '0')}`,
-      insurerCode: `INSURER_${i % 20}`,
-      code: `PLAN_${i}`,
-      name: `Plan ${i}`,
-    }))
-    return this.plans === undefined ? known : [...known, ...more].slice(0, this.plans)
+    return this.plans === undefined ? Object.values(PLANS).flat() : manyPlans(this.plans)
   }
 
   private get filed() {
-    if (this.claimCount === undefined) return claims.map((claim) => (claim.id === DRAFT.id ? this.draft : claim))
-    return Array.from({ length: this.claimCount }, (_, i) => ({
-      ...claims[i % claims.length]!,
-      id: `00000000-0000-4000-8000-${String(800_000 + i).padStart(12, '0')}`,
-      claimNumber: `CLM-ACACIA-2026-${String(i).padStart(6, '0')}`,
-    }))
+    if (this.claimCount !== undefined) return manyClaims(claims, this.claimCount)
+    return claims.map((claim) => (claim.id === DRAFT.id ? this.draft : claim))
   }
 
   private forCustomer(call: Call, url: URL, headers: Record<string, string>, text: string): Answer {
@@ -173,14 +160,8 @@ export class Gateway {
         }
         return this.paid.get(key)!
       }
-      case 'GET /payments/mine': {
-        const past = Array.from({ length: this.older }, (_, i) => ({
-          ...payments[0],
-          id: `00000000-0000-4000-8000-${String(500_000 + i).padStart(12, '0')}`,
-          createdAt: new Date(Date.UTC(2025, 0, 1) - i * 86_400_000).toISOString(),
-        }))
-        return list([this.due, ...payments, ...past], url)
-      }
+      case 'GET /payments/mine':
+        return list([this.due, ...payments, ...olderPayments(payments, this.older)], url)
     }
     const [code, value] = method === 'GET' ? (answer(method, url, headers, text) as Answer) : [404]
     return code === 404 ? [501] : [code, value]

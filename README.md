@@ -70,7 +70,7 @@ This shows that the app does its part. It is a simulated provider, so it says no
 
 ![Miale did not load. Check your connection, then try again.](docs/tour/recovery.png)
 
-**A trade-off: Preact in place of React.** Most customers would open this on a phone. The library is now 8.2 kB of the download with gzip. The price is staying with what React 18 offers, pointing the test tools at the same copy of Preact, and checking that each React package works with it. Swapping back means changing two lines in `package.json` and the build's chunk and test settings. The [benchmark](benchmark/README.md) measured this change together with on-demand pages, smaller photos and a smaller font: a first visit to the overview went from 226 to 91 kB. It cannot say how much of that is Preact's. It was measured before the backend merged some lists into one, so it is not a current baseline.
+**A trade-off: Preact in place of React.** Most customers would open this on a phone. The library is now 8.2 kB of the download with gzip. The price is staying with what React 18 offers, pointing the test tools at the same copy of Preact, and checking that each React package works with it. Swapping back means changing two lines in `package.json` and the build's chunk and test settings. The [benchmark](benchmark/README.md) measured this change together with on-demand pages, smaller photos and a smaller font: a first visit to the overview went from 226 to 91 kB. It cannot say how much of that is Preact's. That was measured before the backend merged some lists into one. The same visit now takes 97 kB, with more of the app's checks and safeguards in it.
 
 ## Local development
 
@@ -157,13 +157,15 @@ A small script in `index.html` watches the start, because nothing in the app can
 - **The first reads start early.** Once a customer's password is accepted or a reloaded page has its session back, the app asks for the records of their first page together with their name. An early answer is used once, within ten seconds, and is dropped as soon as anything changes. [first-reads.ts](src/first-reads.ts) lists the addresses. A test fails if one of them no longer matches what the page reads.
 - **Pages load when they are about to be opened.** Pointing at, touching or focusing a link fetches the code behind it.
 
-The [benchmark](benchmark/README.md) compares two builds on a simulated phone, and has the latest results.
+- **Weight and requests have a budget.** A pull request fails if a main page transfers over 10% more than [budgets.json](benchmark/budgets.json) says, or asks for one more file or record ([budgets.spec.ts](e2e/budgets.spec.ts)). `npm run budgets:update` writes new numbers after a build, so a reviewer sees every increase in the diff.
+
+The [benchmark](benchmark/README.md) compares two builds on a simulated phone, and has the latest results. Its times come from one computer and are not measurements of real customers. The app collects none.
 
 ## Verification
 
 - `npm test` runs the Vitest suites, including session handling, password recovery, the inbox, claims, policy servicing, the staff workspace and the whole purchase journey against a fake gateway.
 - `npm run build` checks TypeScript and builds the static app in `dist/`.
-- `npm run test:browser` runs the browser tests in [e2e](e2e) against the build in `dist/`, so build first. Run `npx playwright install chromium firefox` once before. They cover a start that fails or is slow, sign-in, a policy, a partial payment list, a declined premium, a claim decision and sign-out, request counts with up to 500 plans and claims, unfinished forms, tab titles, the way through both workspaces with the keyboard, and the whole demo. They also run axe-core over the main pages at 1280 and 320 pixels. That finds some accessibility problems, and does not replace a pass with a keyboard and a screen reader.
+- `npm run test:browser` runs the browser tests in [e2e](e2e) against the build in `dist/`, so build first. Run `npx playwright install chromium firefox` once before. They cover a start that fails or is slow, sign-in, a policy, a partial payment list, a declined premium, a claim decision and sign-out, request counts with up to 500 plans and claims, the weight of each main page, unfinished forms, tab titles, the way through both workspaces with the keyboard, and the whole demo. They also run axe-core over the main pages at 1280 and 320 pixels. That finds some accessibility problems, and does not replace a pass with a keyboard and a screen reader.
 - `npm run check` runs all of these in turn.
 - **Not checked yet:** a pass with a real screen reader, a physical phone and Safari, where the Tab key skips links unless a setting is on. The checks at 200% zoom use a window of the size that zoom leaves.
 - For a live check, follow the steps under [Buying cover](#buying-cover) with a running backend. Also register, sign out, try a wrong password, then sign in with the correct one and confirm the account name. Reload the page and check that the same page opens. Sign out in one of two tabs and check that the other returns to sign-in.
