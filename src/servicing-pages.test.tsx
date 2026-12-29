@@ -2,12 +2,13 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DashboardError, shiftDay, today, type Benefit, type Catalogue, type Claim, type Payment, type PlanDetail, type PolicyDetail } from './dashboard-data'
+import { createApi, DashboardError, shiftDay, today, type Benefit, type Claim, type Payment, type PlanDetail, type PolicyDetail } from './dashboard-data'
 import { CoverPart, Tabs, type Resource } from './dashboard-parts'
 import { CancelEntry } from './dashboard-views'
 import { CancelPage } from './servicing-cancel'
 import { ComparePage } from './servicing-compare'
 import { PaymentDetailPage } from './servicing-payment'
+import { pageOf } from './test-pages'
 
 afterEach(cleanup)
 const ready = <T,>(data: T): Resource<T> => ({ state: 'ready', data })
@@ -187,12 +188,22 @@ describe('comparing', () => {
       waitingRules: [], exclusions: [], filingDeadlineDays: 90, cancellation: { noticeDays: 14, refundModel: 'NONE' },
     }) as unknown as PlanDetail
   const plans = [plan('a', 'Plan A', 'SHARED', true), plan('b', 'Plan B', 'PER_MEMBER', false), plan('c', 'Plan C', 'SHARED', true), plan('d', 'Plan D', 'SHARED', true)]
-  const catalogue = {
-    insurers: [{ id: 'i', code: 'ACACIA', name: 'Acacia Assurance' }],
-    plans: plans.map((entry) => ({ ...entry, code: entry.id, productName: '', saleTo: null, modules: [] })),
-  } as Catalogue
-  const show = (ids: string[]) =>
-    render(<ComparePage ids={ids} catalogue={ready(catalogue)} loadPlan={async (id) => plans.find((entry) => entry.id === id)!} />)
+  const listed = plans.map((entry) => ({ ...entry, code: entry.id, productName: '', saleTo: null, modules: [] }))
+  /** `more` are plans that have a page of their own and are not on sale. */
+  const show = (ids: string[], more: PlanDetail[] = [], down = () => false) =>
+    render(
+      <ComparePage
+        ids={ids}
+        api={createApi(async (path) => {
+          const found = [...plans, ...more].find((entry) => path === `/api/v1/plans/${entry.id}`)
+          if (found) return new Response(JSON.stringify(found))
+          if (!path.includes('?page=')) return new Response('{}', { status: 404 })
+          if (down()) return new Response('{}', { status: 503 })
+          const insurers = [{ id: 'i', code: 'ACACIA', name: 'Acacia Assurance' }]
+          return new Response(JSON.stringify(pageOf(path.includes('/plans?') ? listed : insurers)))
+        })}
+      />,
+    )
 
   it('tells shared from per-member limits and included from optional, with a quote link each', async () => {
     show(['a', 'b'])
@@ -207,10 +218,25 @@ describe('comparing', () => {
     show(['a', 'old'])
     expect(await screen.findByText(/1 plan from this link is not on sale/)).toBeTruthy()
     expect(screen.getByText('Choose at least two plans')).toBeTruthy()
-    await ui.click(screen.getByRole('checkbox', { name: /Plan B/ }))
+    await ui.click(await screen.findByRole('checkbox', { name: /Plan B/ }))
     await ui.click(screen.getByRole('checkbox', { name: /Plan C/ }))
     expect((screen.getByRole('checkbox', { name: /Plan D/ }) as HTMLInputElement).disabled).toBe(true)
     expect(screen.getByRole('link', { name: 'Compare 3 plans' }).getAttribute('href')).toBe('#/plans/compare/a,b,c')
+  })
+  it('leaves out a plan that still has its page and is no longer sold', async () => {
+    show(['a', 'b', 'past'], [plan('past', 'Plan Past', 'SHARED', true)])
+    expect(await screen.findByText(/1 plan from this link is not on sale/)).toBeTruthy()
+    expect(within(screen.getByRole('table')).queryByRole('link', { name: 'Plan Past' })).toBeNull()
+    expect(within(screen.getByRole('table')).getByRole('link', { name: 'Plan B' })).toBeTruthy()
+  })
+  it('does not call plans unsold when the lists cannot be read', async () => {
+    let down = true
+    show(['a', 'b'], [], () => down)
+    expect((await screen.findByRole('alert')).textContent).toContain('We couldn’t load these plans')
+    expect(screen.queryByText(/not on sale/)).toBeNull()
+    down = false
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('table')).toBeTruthy()
   })
 })
 

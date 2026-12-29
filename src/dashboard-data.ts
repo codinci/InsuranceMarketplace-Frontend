@@ -1,5 +1,5 @@
 /** Customer dashboard data: API types, a small caching client, and the rules that turn records into words. */
-import { PAGE_SIZE, parsePage, readPages, record, withText, type Page } from './paging'
+import { followPages, PAGE_SIZE, parsePage, readPages, record, withText, type Page, type SoFar } from './paging'
 
 export type PolicySummary = {
   id: string
@@ -312,10 +312,31 @@ const HISTORY = '/api/v1/payments/mine'
 const CLAIMS = '/api/v1/claims'
 const INSURERS = '/api/v1/insurers'
 const PLANS = '/api/v1/plans'
-/** With policies of more insurers than this, one list of every plan takes fewer requests than a list of each. */
+/** With policies of more insurers than this, one list of every plan may take fewer requests than a list of each. */
 const FEW_INSURERS = 4
 /** How many plans a customer without a policy is shown first. */
 const SAMPLE = 3
+/**
+ * The gateway takes 100 requests at once and two a second after that. A long search uses half of the first and then half
+ * of the rest, so the customer's other pages still open meanwhile.
+ */
+const QUICK_PAGES = 50
+const SLOW_DOWN = 1000
+/** How long to wait each time the gateway says that there were too many requests. */
+const WAITS = [1000, 2000, 4000]
+
+const pause = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const leave = () => {
+      clearTimeout(timer)
+      reject(signal!.reason)
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', leave)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', leave, { once: true })
+  })
 
 /** One try at paying a premium. The key makes a repeat return the first result, not charge again. */
 export type PayAttempt = {
@@ -445,7 +466,77 @@ export function createApi(fetcher: Fetcher) {
   const policies = (signal?: AbortSignal) => all<PolicySummary>('/api/v1/policies', isPolicy, signal)
   const claims = (signal?: AbortSignal) => all<Claim>(CLAIMS, isClaim, signal)
   const insurers = (signal?: AbortSignal) => all<Insurer>(INSURERS, isInsurer, signal)
-  const plans = (signal?: AbortSignal) => all<Plan>(PLANS, isPlan, signal)
+
+  /** The list of every plan on sale, or of those of one insurer. */
+  const plansOf = (insurer?: string) => (insurer ? `${INSURERS}/${id(insurer)}/plans` : PLANS)
+  const planPage = (path: string, n: number, signal?: AbortSignal) =>
+    cached(`${path}?page=${n}`, (stop) => readPage<Plan>(path, isPlan, n, stop), signal)
+  const planPageHere = (path: string, n: number) => {
+    const entry = cache.get(`${path}?page=${n}`)
+    return entry && (arrivedData(entry.pending)?.data as Page<Plan> | undefined)
+  }
+  /** Every plan on sale, if all of them have been read. Then nobody needs the list of one insurer. */
+  function everyPlanHere(): Plan[] | undefined {
+    const found = new Map<string, Plan>()
+    for (let n = 0; ; n++) {
+      const page = planPageHere(PLANS, n)
+      if (!page) return undefined
+      for (const plan of page.content) found.set(plan.id, plan)
+      // Pages from before and after a change do not make a whole list.
+      if (n + 1 >= page.totalPages) return found.size === page.totalElements ? [...found.values()] : undefined
+    }
+  }
+
+  /**
+   * Reads plans until there are enough, and hands over what there is after each page. Pages are remembered, so asking for
+   * more or trying again reads only the rest.
+   */
+  async function followPlans(insurer: string | undefined, enough: number, onMore: (soFar: SoFar<Plan>) => void, signal?: AbortSignal) {
+    const path = plansOf(insurer)
+    const known = insurer && everyPlanHere()
+    if (known) {
+      const items = known.filter((plan) => plan.insurerCode === insurer)
+      return onMore({ items, total: items.length, whole: true })
+    }
+    let asked = 0
+    async function read(n: number) {
+      if (asked++ >= QUICK_PAGES) await pause(SLOW_DOWN, signal)
+      for (let tries = 0; ; tries++) {
+        try {
+          return await planPage(path, n, signal)
+        } catch (error) {
+          const wait = WAITS[tries]
+          if (!(error instanceof DashboardError) || error.status !== 429 || !wait) throw error
+          await pause(wait, signal)
+        }
+      }
+    }
+    try {
+      await followPages<Plan>({
+        here: (n) => planPageHere(path, n),
+        read,
+        forget: () => forget(`${path}?page=`),
+        refuse: () => new DashboardError(502),
+        enough,
+        onMore,
+      })
+    } catch (error) {
+      // An insurer that has left the market.
+      if (!insurer || !(error instanceof DashboardError) || error.status !== 404) throw error
+      onMore({ items: [], total: 0, whole: true })
+    }
+  }
+  /** All the plans on sale, or all those of one insurer. */
+  const plans = (insurer?: string, signal?: AbortSignal) =>
+    cached(
+      `${plansOf(insurer)}#all`,
+      async (stop) => {
+        let found: Plan[] = []
+        await followPlans(insurer, Infinity, ({ items }) => (found = items), stop)
+        return found
+      },
+      signal,
+    )
 
   /** Forgets everything that buying or paying changes. */
   function forgetCover() {
@@ -581,14 +672,31 @@ export function createApi(fetcher: Fetcher) {
           }),
         signal,
       ),
-    /** Every plan on sale, for the pages that list them. Others need `names` or `somePlans`. */
-    catalogue: (signal?: AbortSignal) =>
+    /** Insurers have their own list, because a customer can hold a policy of one that sells nothing today. */
+    insurers,
+    followPlans,
+    /**
+     * The terms of the plans that a comparison link names, without those that are not on sale. A plan's own page also
+     * shows a plan before and after its sale, so the insurer's list decides.
+     */
+    plansToCompare: (planIds: string[], signal?: AbortSignal): Promise<{ plans: PlanDetail[]; gone: number }> =>
       cached(
-        'catalogue',
-        async (stop): Promise<Catalogue> => {
-          // Insurers come from their own list, because a customer can hold a policy of one that sells nothing today.
-          const [sellers, onSale] = await Promise.all([insurers(stop), plans(stop)])
-          return { insurers: sellers, plans: onSale }
+        `compare:${planIds.join()}`,
+        async (stop) => {
+          const found = await Promise.all(
+            planIds.map(async (planId) => {
+              try {
+                const plan = await get<PlanDetail>(`${PLANS}/${id(planId)}`, isPlanDetail, stop)
+                return (await plans(plan.insurerCode, stop)).some((entry) => entry.id === planId) ? plan : undefined
+              } catch (error) {
+                // No such plan, or an address that never was one.
+                if (error instanceof DashboardError && [400, 404].includes(error.status)) return undefined
+                throw error
+              }
+            }),
+          )
+          const onSale = found.filter((plan) => plan !== undefined)
+          return { plans: onSale, gone: planIds.length - onSale.length }
         },
         signal,
       ),
@@ -601,19 +709,13 @@ export function createApi(fetcher: Fetcher) {
       return cached(
         `names:${own.join()}`,
         async (stop) => {
-          const [sellers, ...lists] = await Promise.all([
-            insurers(stop),
-            ...(own.length > FEW_INSURERS || cache.has(`${PLANS}#all`)
-              ? [plans(stop)]
-              : own.map((code) =>
-                  all<Plan>(`${INSURERS}/${id(code)}/plans`, isPlan, stop).catch((error: unknown) => {
-                    // An insurer that has left the market.
-                    if (error instanceof DashboardError && error.status === 404) return []
-                    throw error
-                  }),
-                )),
-          ])
-          return { insurers: sellers, plans: lists.flat() }
+          const found = async () => {
+            // Its first page tells how long the list of every plan is.
+            const short = own.length > FEW_INSURERS && (await planPage(PLANS, 0, stop)).totalPages <= own.length
+            return short ? plans(undefined, stop) : (await Promise.all(own.map((code) => plans(code, stop)))).flat()
+          }
+          const [sellers, onSale] = await Promise.all([insurers(stop), found()])
+          return { insurers: sellers, plans: onSale }
         },
         signal,
       )

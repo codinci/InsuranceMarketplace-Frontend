@@ -11,7 +11,7 @@ import { readdirSync, readFileSync, existsSync, statSync, writeFileSync } from '
 import { createRequire } from 'node:module'
 import { extname, join, resolve } from 'node:path'
 import { brotliCompressSync, gzipSync } from 'node:zlib'
-import { answer, CUSTOMERS } from './fixtures.mjs'
+import { answer, CUSTOMERS, MARKET } from './fixtures.mjs'
 
 const args = process.argv.slice(2)
 const option = (name, fallback) => {
@@ -120,7 +120,15 @@ function observe() {
     // What a click asks for.
     claimOpen: () => location.hash.startsWith('#/claims/') && visible('.dash-steps'),
     plansOpen: () => location.hash === '#/plans' && visible('.dash-plans > li'),
+    // What a customer looks for is here, and no more of the list is on its way.
+    insurerPlans: () => seen.steps && shows(seen.steps.insurer, '.dash-insurer'),
+    lastPlan: () => seen.steps && shows(seen.steps.plan, 'h3') && !/so far/.test(document.querySelector('.plan-count')?.textContent),
     morePayments: () => document.querySelectorAll('.dash-list a').length > 100,
+  }
+  /** Every insurer on the list is this one, or the last plan on it is. */
+  function shows(name, part) {
+    const found = [...document.querySelectorAll(`.dash-plans ${part}`)].map((entry) => entry.textContent)
+    return found.at(-1)?.endsWith(name) && (part === 'h3' || found[0].endsWith(name))
   }
   const channel = new MessageChannel()
   const drawn = []
@@ -149,10 +157,39 @@ const photoAt = () =>
     ...performance.getEntriesByType('resource').filter((entry) => getComputedStyle(document.querySelector('.dash-photo')).backgroundImage.includes(entry.name)).map((entry) => entry.responseEnd),
   )
 
+/** The end of the market, which is the last to arrive. */
+const LAST = { insurer: MARKET.at(-1).name, code: MARKET.at(-1).code, plan: CUSTOMERS.large.plans.at(-1).name }
+
+/**
+ * What a customer does next on the plan list, at once and without a thought. Builds before the search have a button for
+ * each insurer, and show every plan when they show any.
+ */
+function goOn({ goal, last }) {
+  window.__bench.steps = last
+  const change = (field, value, type) => {
+    field.value = value
+    field.dispatchEvent(new Event(type, { bubbles: true }))
+  }
+  const act = () => {
+    if (!document.querySelector('.dash-plans > li')) return void requestAnimationFrame(act)
+    if (goal === 'insurerPlans') {
+      const button = [...document.querySelectorAll('.dash-filter button')].find((entry) => entry.textContent === last.insurer)
+      if (button) button.click()
+      else change(document.querySelector('.plan-tools select'), last.code, 'change')
+    } else {
+      const field = document.querySelector('.plan-tools input')
+      if (field) change(field, last.plan, 'input')
+    }
+  }
+  act()
+}
+
 /** What to click once a page is complete and quiet. */
 const CLICKS = {
   claimOpen: '.dash-list a[href^="#/claims/"]',
   plansOpen: 'nav a[href="#/plans"]',
+  insurerPlans: 'nav a[href="#/plans"]',
+  lastPlan: 'nav a[href="#/plans"]',
   morePayments: '.dash-more + button',
 }
 
@@ -212,6 +249,7 @@ async function visit(browser, origin, { who, hash = '', wait, reload, then }, sh
       document.querySelector(target).click()
       return start
     }, CLICKS[then])
+    if (['insurerPlans', 'lastPlan'].includes(then)) await page.evaluate(goOn, { goal: then, last: LAST })
     await page.waitForFunction((name) => window.__bench[name], then)
     clicked[then] = (await page.evaluate((name) => window.__bench[name], then)) - from
     await quiet()
@@ -258,6 +296,9 @@ const SCENARIOS = {
   'overview-acacia-reload': { who: 'acacia', reload: true },
   // 500 plans, 500 claims and 250 payments.
   'overview-large-cold': { who: 'large', then: 'plansOpen' },
+  // Both are timed from the click on Plans, like the one above.
+  'plans-large-insurer': { who: 'large', wait: true, then: 'insurerPlans' },
+  'plans-large-search': { who: 'large', wait: true, then: 'lastPlan' },
   'payments-large-cold': { who: 'large', hash: '#/payments', then: 'morePayments' },
 }
 /** A computer that sleeps stops this clock. The visit it falls in is measured again, whatever its times were. */

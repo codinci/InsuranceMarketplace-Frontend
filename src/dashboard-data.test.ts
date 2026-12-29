@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   arrivedData,
   copayText,
@@ -18,7 +18,10 @@ import {
   planName,
   sortPolicies,
   today,
+  type Api,
+  type Catalogue,
   type Payment,
+  type Plan,
   type PolicyDetail,
   type PolicySummary,
 } from './dashboard-data'
@@ -40,6 +43,13 @@ const policy = (over: Partial<PolicySummary> = {}): PolicySummary => ({
 })
 const paid = (id: string) => ({ id, status: 'SUCCEEDED', referenceType: 'CLAIM', referenceId: 'c-' + id, amount: 100, currency: 'KES' })
 const plan = (id: string, insurerCode = 'ACACIA') => ({ id, insurerCode, code: 'STANDARD', name: `Plan ${id}`, modules: [] })
+
+/** Every plan and insurer there is. No page waits for all of this. */
+async function wholeMarket(api: Api): Promise<Catalogue> {
+  let plans: Plan[] = []
+  const [insurers] = await Promise.all([api.insurers(), api.followPlans(undefined, Infinity, ({ items }) => (plans = items))])
+  return { insurers, plans }
+}
 
 /** Answers by path, and records what was asked for. */
 function server(routes: Record<string, unknown>) {
@@ -187,7 +197,7 @@ describe('client', () => {
       '/api/v1/plans?page=0&size=100': pageOf([plan('a', 'INS-0'), plan('b', 'INS-1')], { size: 2, total: 3 }),
       '/api/v1/plans?page=1&size=100': pageOf([plan('c', 'INS-1')], { page: 1, size: 2 }),
     })
-    const catalogue = await createApi(fetcher).catalogue()
+    const catalogue = await wholeMarket(createApi(fetcher))
     expect(catalogue.plans.map((entry) => entry.id)).toEqual(['a', 'b', 'c'])
     expect(fetcher).toHaveBeenCalledTimes(3)
     // Two insurers can use the same plan code.
@@ -218,7 +228,7 @@ describe('client', () => {
       const fetcher = server({ [INSURERS]: pageOf(codes.map(insurer)), [every]: pageOf(codes.map((code) => plan(code, code))) })
       const api = createApi(fetcher)
       expect((await api.names(codes)).plans).toHaveLength(5)
-      expect((await api.names(['A'])).plans).toHaveLength(5)
+      expect(planName({ insurerCode: 'A', planCode: 'STANDARD' }, await api.names(['A']))).toBe('Plan A')
       expect(fetcher).toHaveBeenCalledTimes(2)
     })
 
@@ -234,9 +244,9 @@ describe('client', () => {
   it('reports a catalogue it could not read in full, and can try again', async () => {
     const routes: Record<string, unknown> = { '/api/v1/insurers?page=0&size=100': pageOf([]), '/api/v1/plans?page=0&size=100': 503 }
     const api = createApi(server(routes))
-    await expect(api.catalogue()).rejects.toThrow('unavailable')
+    await expect(wholeMarket(api)).rejects.toThrow('unavailable')
     routes['/api/v1/plans?page=0&size=100'] = pageOf([plan('a')])
-    await expect(api.catalogue()).resolves.toMatchObject({ plans: [{ id: 'a' }] })
+    await expect(wholeMarket(api)).resolves.toMatchObject({ plans: [{ id: 'a' }] })
   })
 
   it('hands over a read that has arrived without waiting', async () => {
@@ -313,13 +323,10 @@ describe('lists that do not add up', () => {
 
   it('refuses a list that is too long after its first page', async () => {
     const total = MOST_PAGES * 100 + 1
-    const plans = Array.from({ length: 100 }, (_, i) => plan(`a${i}`))
-    const fetcher = server({
-      '/api/v1/insurers?page=0&size=100': pageOf([]),
-      '/api/v1/plans?page=0&size=100': pageOf(plans, { total }),
-    })
-    await expect(createApi(fetcher).catalogue()).rejects.toThrow('unavailable')
-    expect(fetcher).toHaveBeenCalledTimes(2)
+    const claims = Array.from({ length: 100 }, (_, i) => ({ id: `c${i}`, policyId: 'p1', status: 'PAID', benefitCode: 'X' }))
+    const fetcher = server({ [CLAIMS]: pageOf(claims, { total }) })
+    await expect(createApi(fetcher).claims()).rejects.toThrow('unavailable')
+    expect(fetcher).toHaveBeenCalledTimes(1)
   })
 
   it('never reads more than the allowed pages, although the list keeps growing', async () => {
@@ -371,6 +378,144 @@ describe('lists that do not add up', () => {
     for (const read of [api.policy('p1'), api.policyNow('p1'), api.quote('q1'), api.paymentNow('y1')]) {
       await expect(read).rejects.toMatchObject({ status: 502 })
     }
+  })
+})
+
+describe('a catalogue of any length', () => {
+  const market = (count: number) => Array.from({ length: count }, (_, i) => plan(`a${i}`, `INS-${i % 7}`))
+  /** Serves the plans as they are at that moment. */
+  const seller = (plans: () => Plan[], meddle: (page: number) => Response | void = () => {}) =>
+    vi.fn(async (path: string, _init?: RequestInit) => {
+      const [, code, n] = /^\/api\/v1\/(?:insurers\/([^/]+)\/)?plans\?page=(\d+)/.exec(path)!
+      const page = Number(n)
+      const instead = meddle(page)
+      const own = plans().filter((entry) => !code || entry.insurerCode === code)
+      return instead ?? new Response(JSON.stringify(pageOf(own.slice(page * 100, page * 100 + 100), { page, total: own.length })))
+    })
+  const asked = (fetcher: ReturnType<typeof seller>) => fetcher.mock.calls.map(([path]) => path.replace('/api/v1/', '').replace('&size=100', ''))
+  /** What was handed over after each page: how many plans, of how many, and whether that is all. */
+  async function follow(api: Api, enough: number, insurer?: string, signal?: AbortSignal) {
+    const steps: [number, number, boolean][] = []
+    await api.followPlans(insurer, enough, ({ items, total, whole }) => steps.push([items.length, total, whole]), signal)
+    return steps
+  }
+  const busy = () => new Response('{}', { status: 429 })
+  afterEach(() => void vi.useRealTimers())
+
+  it('hands over the first page and reads no further until more is needed', async () => {
+    const plans = market(500) as unknown as Plan[]
+    const fetcher = seller(() => plans)
+    const api = createApi(fetcher)
+    expect(await follow(api, 50)).toEqual([[100, 500, false]])
+    expect(await follow(api, 150)).toEqual([[100, 500, false], [200, 500, false]])
+    expect((await follow(api, Infinity)).at(-1)).toEqual([500, 500, true])
+    expect(asked(fetcher)).toEqual([0, 1, 2, 3, 4].map((n) => `plans?page=${n}`))
+    // Every plan is here, so the list of one insurer needs no request.
+    expect(await follow(api, 50, 'INS-3')).toEqual([[71, 71, true]])
+    expect(fetcher).toHaveBeenCalledTimes(5)
+  })
+
+  it('reads more pages than other lists may have, at a pace that leaves the gateway room', async () => {
+    vi.useFakeTimers()
+    const plans = market(MOST_PAGES * 300) as unknown as Plan[]
+    const fetcher = seller(() => plans)
+    const reading = follow(createApi(fetcher), Infinity)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetcher).toHaveBeenCalledTimes(50)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(fetcher).toHaveBeenCalledTimes(53)
+    await vi.advanceTimersByTimeAsync(7000)
+    expect((await reading).at(-1)).toEqual([6000, 6000, true])
+    expect(fetcher).toHaveBeenCalledTimes(60)
+  })
+
+  it('waits when the gateway has had too many requests, and gives up after a while', async () => {
+    vi.useFakeTimers()
+    let refusals = 2
+    const plans = market(300) as unknown as Plan[]
+    const fetcher = seller(() => plans, (page) => (page === 1 && refusals-- > 0 ? busy() : undefined))
+    const api = createApi(fetcher)
+    const reading = follow(api, Infinity)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect((await reading).at(-1)).toEqual([300, 300, true])
+    expect(asked(fetcher)).toEqual([0, 1, 1, 1, 2].map((n) => `plans?page=${n}`))
+    api.clear()
+    refusals = Infinity
+    const failing = follow(api, Infinity).catch((error: Error) => error.message)
+    await vi.advanceTimersByTimeAsync(7000)
+    expect(await failing).toContain('Too many requests')
+  })
+
+  it('stops when the customer leaves while it waits to try again', async () => {
+    vi.useFakeTimers()
+    const plans = market(300) as unknown as Plan[]
+    const fetcher = seller(() => plans, (page) => (page === 1 ? busy() : undefined))
+    const page = new AbortController()
+    const reading = follow(createApi(fetcher), Infinity, undefined, page.signal).catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    page.abort()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(await reading).toMatchObject({ name: 'AbortError' })
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+
+  const added = plan('new') as unknown as Plan
+  it.each<[string, (plans: Plan[]) => Plan[]]>([
+    // The plans after it move up by one, so the one that was first on page two would never be seen.
+    ['a plan is taken off sale', (plans) => plans.slice(1)],
+    ['a plan is added', (plans) => [added, ...plans]],
+    // The totals say nothing about this one. A plan that comes twice does.
+    ['one is added and the last is taken off', (plans) => [added, ...plans.slice(0, -1)]],
+  ])('starts over when %s meanwhile, and misses nothing', async (_what, change) => {
+    let plans = market(250) as unknown as Plan[]
+    let changed = false
+    const fetcher = seller(() => plans, (page) => {
+      if (page !== 1 || changed) return
+      changed = true
+      plans = change(plans)
+    })
+    let items: Plan[] = []
+    const sizes: number[] = []
+    await createApi(fetcher).followPlans(undefined, Infinity, (soFar) => {
+      items = soFar.items
+      sizes.push(items.length)
+    })
+    expect(items.map(({ id }) => id)).toEqual(plans.map(({ id }) => id))
+    // What was on screen never got shorter meanwhile.
+    expect(sizes).toEqual([...sizes].sort((a, b) => a - b))
+  })
+
+  it('gives up on a list that changes every time, instead of calling it whole', async () => {
+    let round = 0
+    const fetcher = seller(() => market(250 + round) as unknown as Plan[], (page) => void (page === 1 && round++))
+    const steps: boolean[] = []
+    await expect(createApi(fetcher).followPlans(undefined, Infinity, ({ whole }) => steps.push(whole))).rejects.toThrow('unavailable')
+    expect(steps).not.toContain(true)
+    expect(fetcher).toHaveBeenCalledTimes(6)
+  })
+
+  it('goes on after a failed page, and asks for that one alone', async () => {
+    let down = true
+    const plans = market(300) as unknown as Plan[]
+    const fetcher = seller(() => plans, (page) => (page === 1 && down ? new Response('{}', { status: 503 }) : undefined))
+    const api = createApi(fetcher)
+    await expect(follow(api, Infinity)).rejects.toThrow('unavailable')
+    down = false
+    expect((await follow(api, Infinity)).at(-1)).toEqual([300, 300, true])
+    expect(asked(fetcher)).toEqual([0, 1, 1, 2].map((n) => `plans?page=${n}`))
+  })
+
+  it('names the policies of many insurers from their own lists when the list of every plan is longer', async () => {
+    const codes = Array.from({ length: 6 }, (_, i) => `INS-${i}`)
+    const plans = market(5000) as unknown as Plan[]
+    const lists = seller(() => plans)
+    const names = await createApi(async (path) =>
+      path.startsWith('/api/v1/insurers?') ? new Response(JSON.stringify(pageOf([]))) : lists(path),
+    ).names(codes)
+    expect(names.plans).toHaveLength(plans.filter(({ insurerCode }) => codes.includes(insurerCode)).length)
+    // The first page of all fifty, and no other.
+    expect(asked(lists).filter((path) => path.startsWith('plans'))).toEqual(['plans?page=0'])
   })
 })
 

@@ -3,7 +3,6 @@ import { CircleAlert, Wallet } from 'lucide-react'
 import type { User } from './auth'
 import {
   claimLabel,
-  count,
   formatDate,
   headline,
   humanise,
@@ -20,6 +19,7 @@ import {
   premiumState,
   savedAt,
   sortPolicies,
+  type Api,
   type Catalogue,
   type Claim,
   type Payment,
@@ -54,6 +54,7 @@ import {
 } from './dashboard-parts'
 import { cancelLink, compareLink, MOST_COMPARED, paymentHref } from './servicing'
 import { claimWindow } from './claim-window'
+import { FinderCount, FinderMore, FinderTools, NoPlans, TickedElsewhere, usePlanFinder, type PlanView } from './plan-finder'
 
 /* ---------- Lists ---------- */
 
@@ -105,7 +106,7 @@ export function PaymentList({ payments }: { payments: Payment[] }) {
 export function PlanList(props: {
   plans: Plan[]
   catalogue: Catalogue
-  compare?: { ids: string[]; onToggle: (planId: string) => void }
+  compare?: { ids: string[]; onToggle: (plan: Plan) => void }
 }) {
   const { plans, catalogue, compare } = props
   const full = !!compare && compare.ids.length >= MOST_COMPARED
@@ -121,8 +122,10 @@ export function PlanList(props: {
           return (
             <li key={plan.id}>
               <div>
-                <h3>{plan.name}</h3>
-                <InsurerTag code={plan.insurerCode} name={insurerName(plan.insurerCode, catalogue)} />
+                <h3 data-plan tabIndex={-1}>{plan.name}</h3>
+                <div id={`by-${plan.id}`}>
+                  <InsurerTag code={plan.insurerCode} name={insurerName(plan.insurerCode, catalogue)} />
+                </div>
               </div>
               <dl>
                 {included && (
@@ -146,12 +149,13 @@ export function PlanList(props: {
                       checked={chosen}
                       disabled={full && !chosen}
                       aria-label={`Compare ${plan.name}`}
-                      onChange={() => compare.onToggle(plan.id)}
+                      aria-describedby={`by-${plan.id}`}
+                      onChange={() => compare.onToggle(plan)}
                     />
                     Compare
                   </label>
                 )}
-                <a className="dash-link" href={link('plans', plan.id)} aria-label={`See cover of ${plan.name}`}>
+                <a className="dash-link" href={link('plans', plan.id)} aria-label={`See cover of ${plan.name}`} aria-describedby={`by-${plan.id}`}>
                   See cover
                 </a>
               </div>
@@ -639,60 +643,59 @@ export function PaymentsPage({ payments, onMore }: { payments: Resource<Payments
   )
 }
 
-export function PlansPage({ catalogue }: { catalogue: Resource<Catalogue> }) {
-  const [insurer, setInsurer] = useState('')
-  const [chosen, setChosen] = useState<string[]>([])
-  const toggle = (id: string) => setChosen((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]))
+export function PlansPage({ api, view }: { api: Pick<Api, 'followPlans' | 'insurers'>; view: PlanView }) {
+  const finder = usePlanFinder(api, view)
+  const count = useRef<HTMLParagraphElement>(null)
+  const { insurers, plans, ticked } = finder
+  const opened = insurers.state === 'ready' && (plans.soFar || finder.insurer)
+  // The first plans and the names of their insurers belong together.
+  const opening: Resource<never> =
+    insurers.state === 'error'
+      ? { ...insurers, retry: () => (insurers.retry(), plans.retry()) }
+      : plans.error !== undefined
+        ? { state: 'error', message: plans.error, retry: plans.retry }
+        : { state: 'loading' }
   return (
     <>
       <PageHead title="Plans" text={QUOTE_NOTE} />
-      <Async resource={catalogue} what="plans" rows={4}>
-        {(data) => {
-          if (!data.plans.length) return <Empty title="No plans on sale">Insurers have no plans on sale today. Please check back later.</Empty>
-          const sellers = data.insurers.filter((entry) => data.plans.some((plan) => plan.insurerCode === entry.code))
-          const shown = data.plans.filter((plan) => !insurer || plan.insurerCode === insurer)
-          return (
-            <>
-              {sellers.length > 1 && (
-                <div className="dash-filter" role="group" aria-label="Filter plans by insurer">
-                  {[{ code: '', name: 'All insurers' }, ...sellers].map((entry) => (
-                    <button key={entry.code} type="button" aria-pressed={insurer === entry.code} onClick={() => setInsurer(entry.code)}>
-                      {entry.name}
-                    </button>
-                  ))}
-                </div>
+      {!opened ? (
+        <Async resource={opening} what="plans" rows={4}>{() => null}</Async>
+      ) : (
+        <>
+          <FinderTools finder={finder} />
+          <FinderCount finder={finder} place={count} />
+          <TickedElsewhere finder={finder} place={count} />
+          <NoPlans finder={finder} />
+          {finder.shown.length > 0 && (
+            <PlanList
+              plans={finder.shown}
+              catalogue={finder.catalogue}
+              compare={finder.total > 1 || finder.insurer || finder.sought || ticked.length ? { ids: ticked.map((plan) => plan.id), onToggle: finder.toggle } : undefined}
+            />
+          )}
+          <FinderMore finder={finder} place={count} />
+          {ticked.length > 0 && (
+            <div className="dash-chosen">
+              <p role="status">{tickedText(ticked.length)}</p>
+              {ticked.length > 1 && (
+                <a className="dash-button" href={compareLink(ticked.map((plan) => plan.id))}>
+                  Compare {ticked.length} plans
+                </a>
               )}
-              <p role="status" className="dash-sr">
-                {count(shown.length, 'plan')} shown
-              </p>
-              <PlanList
-                plans={shown}
-                catalogue={data}
-                compare={data.plans.length > 1 ? { ids: chosen, onToggle: toggle } : undefined}
-              />
-              {chosen.length > 0 && (
-                <div className="dash-chosen">
-                  <p role="status">
-                    {chosen.length === 1
-                      ? 'Tick one more plan to compare it with.'
-                      : chosen.length === MOST_COMPARED
-                        ? `${count(chosen.length, 'plan')} ticked, the most you can compare.`
-                        : `${count(chosen.length, 'plan')} ticked. You can add one more.`}
-                  </p>
-                  {chosen.length > 1 && (
-                    <a className="dash-button" href={compareLink(chosen)}>
-                      Compare {count(chosen.length, 'plan')}
-                    </a>
-                  )}
-                </div>
-              )}
-            </>
-          )
-        }}
-      </Async>
+            </div>
+          )}
+        </>
+      )}
     </>
   )
 }
+
+const tickedText = (n: number) =>
+  n === 1
+    ? 'Tick one more plan to compare it with.'
+    : n === MOST_COMPARED
+      ? `${n} plans ticked, the most you can compare. Untick one to choose another.`
+      : `${n} plans ticked. You can add one more.`
 
 export function PlanPage({ plan }: { plan: Resource<PlanDetail> }) {
   const loaded = dataOf(plan)

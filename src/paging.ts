@@ -8,7 +8,7 @@ export type Page<T> = { content: T[]; page: number; size: number; totalElements:
 
 /** The most the gateway puts on one page. */
 export const PAGE_SIZE = 100
-/** The most pages to read for one list. More than this is a fault, or too much to show on one screen. */
+/** The most pages to read for a list that is shown all at once. A list that is followed page by page has no such end. */
 export const MOST_PAGES = 20
 
 export const record = (value: unknown): Record<string, unknown> =>
@@ -35,6 +35,49 @@ export function parsePage<T>(body: unknown, wanted: number, fits: (value: unknow
 const keyOf = (value: unknown): string => {
   const { id, policyId } = record(value)
   return typeof id === 'string' ? id : typeof policyId === 'string' ? policyId : JSON.stringify(value)
+}
+
+/** What has been read of a list, and how much there is in all. */
+export type SoFar<T> = { items: T[]; total: number; whole: boolean }
+
+/** How often to start over when a list changes while it is read. */
+const ROUNDS = 3
+
+/**
+ * Reads a list until there is enough of it, and hands over what it has after each page. The list may be of any length,
+ * because nobody waits for its end. A record that comes or goes meanwhile moves the ones after it to other pages, where
+ * one could be missed. The totals or a repeated record give that away, and the list is then read again from the start.
+ */
+export async function followPages<T>(list: {
+  /** Pages that are here are used at once, so a list seen before is drawn without a loading state. */
+  here: (page: number) => Page<T> | undefined
+  read: (page: number) => Promise<Page<T>>
+  forget: () => void
+  refuse: () => Error
+  enough: number
+  onMore: (soFar: SoFar<T>) => void
+}): Promise<void> {
+  let given = 0
+  for (let round = 0; round < ROUNDS; round++) {
+    const items = new Map<string, T>()
+    let total: number | undefined
+    for (let n = 0; ; n++) {
+      const page = list.here(n) ?? (await list.read(n))
+      total ??= page.totalElements
+      for (const item of page.content) items.set(keyOf(item), item)
+      if (page.totalElements !== total || items.size !== Math.min(total, (n + 1) * page.size)) break
+      const whole = n + 1 >= page.totalPages
+      const done = whole || items.size >= list.enough
+      // The second time round, what is on screen stays until there is as much again.
+      if (done || items.size >= given) {
+        given = items.size
+        list.onMore({ items: [...items.values()], total, whole })
+      }
+      if (done) return
+    }
+    list.forget()
+  }
+  throw list.refuse()
 }
 
 /**

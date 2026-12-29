@@ -5,7 +5,7 @@ import Dashboard from './Dashboard'
 import type { Catalogue, Claim, Payment, PolicyDetail, PolicySummary } from './dashboard-data'
 import { CoverTimeline, type Resource } from './dashboard-parts'
 import { ClaimPage } from './claim-view'
-import { Overview, PlanPage, PlansPage, PolicyPage, type OverviewProps } from './dashboard-views'
+import { Overview, PlanList, PlanPage, PolicyPage, type OverviewProps } from './dashboard-views'
 
 const DAY = '2026-06-15'
 const user = {
@@ -277,7 +277,7 @@ describe('insurer themes', () => {
 
   it('marks each plan with its insurer, or an initial when the insurer has no theme', () => {
     const plans = cases.map(([insurerCode, code]) => ({ ...catalogue.plans[0]!, id: insurerCode + code, insurerCode, code }))
-    const page = html(<PlansPage catalogue={ready({ insurers: [], plans })} />)
+    const page = html(<PlanList plans={plans} catalogue={{ insurers: [], plans }} />)
     expect([...page.matchAll(/data-insurer="(\w+)"/g)].map((match) => match[1])).toEqual(cases.map((entry) => entry[2]))
     expect(page).toContain('<i aria-hidden="true">Z</i>Zebra')
     expect(page).toContain('<i aria-hidden="true"></i>Baobab')

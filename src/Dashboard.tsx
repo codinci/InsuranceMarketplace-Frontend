@@ -17,6 +17,7 @@ import {
 import type { ClaimMemory } from './claims'
 import type { Memory } from './journey'
 import { page, PageBoundary } from './page-loader'
+import { newPlanView, type PlanView } from './plan-finder'
 import { cancelPolicy, parseCompare } from './servicing'
 import { customerTitle, showWhole, SkipLink, UnsavedNotice, usePlace, useTitle } from './workspace'
 import './dashboard.css'
@@ -75,6 +76,7 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
   const [selectedId, select] = useState<string>()
   const [memory] = useState<Memory>(() => ({ drafts: new Map(), names: new Map() }))
   const [claimMemory] = useState<ClaimMemory>(() => new Map())
+  const [planView] = useState(() => newPlanView())
   const main = useRef<HTMLElement>(null)
   const { hash, leaving, question } = usePlace()
   const route = parseRoute(hash)
@@ -133,7 +135,7 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
               <InboxPage key={version} fetcher={authFetch} />
             </Opened>
           ) : (
-            <View key={version} {...{ api, route, user, onLogout, selectedId, select, memory, claimMemory, hash, main }} />
+            <View key={version} {...{ api, route, user, onLogout, selectedId, select, memory, claimMemory, planView, hash, main }} />
           )}
         </PageBoundary>
         {!hasForm && (
@@ -192,6 +194,7 @@ type ViewProps = {
   select: (id: string) => void
   memory: Memory
   claimMemory: ClaimMemory
+  planView: PlanView
 }
 
 const cancel = (policyId: string) => cancelPolicy(authFetch, policyId)
@@ -206,7 +209,7 @@ function View({ hash, main, ...props }: ViewProps & Place) {
 }
 
 /** Loads what the current page needs and hands it to a view that only draws. */
-function usePage({ api, route, user, onLogout, selectedId, select, memory, claimMemory }: ViewProps): ReactNode {
+function usePage({ api, route, user, onLogout, selectedId, select, memory, claimMemory, planView }: ViewProps): ReactNode {
   const { section, id, action } = route
   // Part of the key of every record that a profile, purchase, payment or claim can change.
   const [revision, setRevision] = useState(0)
@@ -253,13 +256,12 @@ function usePage({ api, route, user, onLogout, selectedId, select, memory, claim
   const needsProfile = section === 'account' || section === 'quotes' || action === 'quote'
   const profile = useResource(`profile:${needsProfile}:${revision}`, needsProfile ? api.profile : never)
 
-  // Only the pages that list plans read all of them. Pages about a policy ask for its insurer's, and a plan names itself.
-  const listsPlans = section === 'plans' && (!id || action === 'compare')
+  // The plan list reads its own pages. Pages about a policy ask for its insurer's, and a plan names itself.
   const isNew = isOverview && dataOf(policies)?.length === 0
   const codes = [...new Set(policyRef ? [dataOf(detail)?.insurerCode ?? ''] : owned.map((policy) => policy.insurerCode))].sort().filter(Boolean)
   const catalogue = useResource(
-    `catalogue:${listsPlans ? 'all' : isNew ? 'some' : codes.join()}`,
-    listsPlans ? api.catalogue : isNew ? api.somePlans : codes.length ? (signal) => api.names(codes, signal) : never,
+    `catalogue:${isNew ? 'some' : codes.join()}`,
+    isNew ? api.somePlans : codes.length ? (signal) => api.names(codes, signal) : never,
   )
   const names = dataOf(catalogue)
 
@@ -307,9 +309,9 @@ function usePage({ api, route, user, onLogout, selectedId, select, memory, claim
         return <QuoteFormPage key={id} {...{ plan, profile, day, memory }} createQuote={api.createQuote} />
       }
       if (action === 'compare') {
-        return <ComparePage ids={parseCompare(window.location.hash) ?? []} catalogue={catalogue} loadPlan={api.plan} />
+        return <ComparePage ids={parseCompare(window.location.hash) ?? []} api={api} />
       }
-      return id ? <PlanPage plan={plan} /> : <PlansPage catalogue={catalogue} />
+      return id ? <PlanPage plan={plan} /> : <PlansPage api={api} view={planView} />
     case 'account':
       if (action === 'edit') {
         return <ProfilePage {...{ user, profile, day, memory, onSaved: onChanged }} save={api.saveProfile} />

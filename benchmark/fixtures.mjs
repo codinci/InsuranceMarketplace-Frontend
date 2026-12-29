@@ -104,13 +104,70 @@ export const createCustomers = () => ({
   baobab: customer(2, 'baobab', 'BAOBAB', 'FAMILY', 13, ['ACACIA', 'PREMIER']),
 })
 
-/** More plans than two insurers sell: the ones above first, then those of twenty more insurers. */
+/** Twenty insurers, some with names as long as real ones get. All of them are made up. */
+export const MARKET = [
+  ...INSURERS,
+  ...[
+    ['CORAL', 'Coral Coast Health'], ['DHOW', 'Dhow Harbour Assurance'], ['EBONY', 'Ebony Grove Insurance'], ['FIG_TREE', 'Fig Tree Mutual'],
+    ['GREAT_PLAINS', 'Great Plains Farmers and Traders Cooperative Health Assurance Society'], ['HORNBILL', 'Hornbill Medical Cover'],
+    ['INDIGO', 'Indigo Lake Assurance'], ['JACARANDA', 'Jacaranda Family Health'], ['KINGFISHER', 'Kingfisher Insurance'],
+    ['LANTANA', 'Lantana Hills Assurance'], ['MANGROVE', 'Mangrove Bay Community Medical Insurance Company'], ['NYIKA', 'Nyika Plateau Health'],
+    ['OSPREY', 'Osprey Assurance'], ['PAPYRUS', 'Papyrus Delta Insurance'], ['RED_EARTH', 'Red Earth Mutual'], ['SUNBIRD', 'Sunbird Health'],
+    ['TAMARIND', 'Tamarind Valley Teachers and Public Servants Medical Benefit Society'], ['WILD_OLIVE', 'Wild Olive Assurance'],
+  ].map(([code, name], i) => ({ id: uuid(20 + i), code, name: `${name} (fictional)` })),
+]
+/** What sets one plan apart from the next: whom it is for, what is always included and what can be added. */
+const KINDS = [
+  ['Individual Inpatient', ['INPATIENT'], []],
+  ['Individual Complete', ['INPATIENT', 'OUTPATIENT'], ['DENTAL', 'OPTICAL']],
+  ['Family Care', ['INPATIENT', 'OUTPATIENT'], ['MATERNITY', 'DENTAL', 'OPTICAL']],
+  ['Family Inpatient', ['INPATIENT'], ['OUTPATIENT', 'MATERNITY']],
+  ['Growing Family', ['INPATIENT', 'MATERNITY'], ['OUTPATIENT']],
+  ['Young Professional', ['INPATIENT'], ['OUTPATIENT', 'WELLNESS']],
+  ['Student', ['INPATIENT', 'ACCIDENT_EMERGENCY'], []],
+  ['Senior Care', ['INPATIENT', 'CHRONIC'], ['OUTPATIENT', 'OPTICAL']],
+  ['Hospital Only', ['INPATIENT'], ['LAST_EXPENSE']],
+  ['Day to Day', ['OUTPATIENT'], ['DENTAL', 'OPTICAL']],
+  ['Smile and Sight', ['DENTAL', 'OPTICAL'], []],
+  ['Maternity', ['MATERNITY'], ['INPATIENT']],
+  ['Long-term Conditions', ['INPATIENT', 'OUTPATIENT', 'CHRONIC'], []],
+  ['Small Business', ['INPATIENT', 'OUTPATIENT'], ['MATERNITY', 'LAST_EXPENSE']],
+  ['Farm and Fishing Households', ['INPATIENT', 'ACCIDENT_EMERGENCY'], ['OUTPATIENT']],
+  ['Traveller', ['INPATIENT', 'EVACUATION'], []],
+  ['Accident and Emergency', ['ACCIDENT_EMERGENCY'], ['EVACUATION']],
+  ['Wellness and Prevention', ['OUTPATIENT', 'WELLNESS'], ['OPTICAL']],
+  ['Community Savings Group', ['INPATIENT'], ['MATERNITY', 'LAST_EXPENSE']],
+  ['Single Parent', ['INPATIENT', 'OUTPATIENT'], ['WELLNESS']],
+  ['Mental Health and Inpatient', ['INPATIENT', 'MENTAL_HEALTH'], ['OUTPATIENT']],
+  ['Extended Household with Parents and Dependants over Sixty', ['INPATIENT', 'CHRONIC'], ['OUTPATIENT', 'LAST_EXPENSE']],
+  ['Comprehensive Inpatient, Outpatient, Maternity, Dental and Optical', ['INPATIENT', 'OUTPATIENT', 'MATERNITY', 'DENTAL', 'OPTICAL'], []],
+  ['Self-employed', ['INPATIENT'], ['OUTPATIENT', 'ACCIDENT_EMERGENCY']],
+  ['Rural Clinic Network', ['OUTPATIENT'], ['INPATIENT', 'MATERNITY']],
+]
+const TIERS = ['Essential', 'Plus', 'Select', 'Reserve', 'Signature']
+/**
+ * More plans than two insurers sell: the ones above, and those of twenty insurers. No two have the same name. Like the
+ * gateway's list, they are in the order of their insurers' names and then their own.
+ */
 export const manyPlans = (count) => {
   const known = Object.values(PLANS).flat()
-  const more = Array.from({ length: Math.max(0, count - known.length) }, (_, i) => ({
-    ...known[0], id: uuid(700_000 + i), insurerCode: `INSURER_${i % 20}`, code: `PLAN_${i}`, name: `Plan ${i}`,
-  }))
-  return [...known, ...more].slice(0, count)
+  const most = MARKET.length * KINDS.length * TIERS.length
+  if (count > known.length + most) throw new Error(`There are ${known.length + most} different plans at most.`)
+  const nameOf = Object.fromEntries(MARKET.map(({ code, name }) => [code, name]))
+  const more = Array.from({ length: Math.max(0, count - known.length) }, (_, i) => {
+    const { code } = MARKET[i % MARKET.length]
+    const turn = Math.floor(i / MARKET.length)
+    const [kind, included, optional] = KINDS[turn % KINDS.length]
+    const tier = TIERS[(turn + Math.floor(turn / KINDS.length)) % TIERS.length]
+    const short = nameOf[code].split(' ').slice(0, 2).join(' ')
+    return {
+      ...known[0], id: uuid(700_000 + i), insurerCode: code, productName: `${short} Medical`,
+      code: `${kind} ${tier}`.toUpperCase().replace(/[^A-Z]+/g, '_'), name: `${short} ${kind} ${tier}`,
+      modules: [...included, ...optional].map((part) => ({ code: part, mandatory: included.includes(part), options: [`${part.slice(0, 3)}-1`, `${part.slice(0, 3)}-2`] })),
+    }
+  })
+  const key = (entry) => `${nameOf[entry.insurerCode]}\n${entry.name}`
+  return [...known, ...more].slice(0, count).sort((a, b) => (key(a) < key(b) ? -1 : 1))
 }
 export const manyClaims = (claims, count) =>
   Array.from({ length: count }, (_, i) => ({
@@ -125,7 +182,7 @@ export const olderPayments = (payments, count) =>
 /** A customer for whom everything is long. The plans are the market as this customer sees it. */
 function large() {
   const who = customer(3, 'large', 'ACACIA', 'STANDARD', 11, ['BAOBAB', 'LITE'])
-  return { ...who, plans: manyPlans(500), claims: manyClaims(who.claims, 500), payments: [...who.payments, ...olderPayments(who.payments, 247)] }
+  return { ...who, insurers: MARKET, plans: manyPlans(500), claims: manyClaims(who.claims, 500), payments: [...who.payments, ...olderPayments(who.payments, 247)] }
 }
 export const CUSTOMERS = { ...createCustomers(), large: large() }
 
@@ -166,7 +223,7 @@ export function answer(method, url, headers, body) {
   }
   const plans = who.plans ?? Object.values(PLANS).flat()
   if (path === '/api/v1/plans') return [200, page(plans)]
-  if (area === 'insurers') return [200, page(id ? plans.filter((entry) => entry.insurerCode === id) : INSURERS)]
+  if (area === 'insurers') return [200, page(id ? plans.filter((entry) => entry.insurerCode === id) : (who.insurers ?? INSURERS))]
   if (path === '/api/v1/payments/mine') return [200, page([...who.payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)))]
   if (area === 'payments') return [200, who.payments.filter((entry) => entry.referenceId === searchParams.get('referenceId'))]
   return [404, { code: 'NOT_FOUND' }]

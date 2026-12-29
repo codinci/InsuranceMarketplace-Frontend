@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { User, Users } from 'lucide-react'
 import {
   copayText,
@@ -8,11 +8,11 @@ import {
   link,
   type Api,
   type Benefit,
-  type Catalogue,
   type Limit,
   type PlanDetail,
 } from './dashboard-data'
-import { ageLimits, Async, Empty, InsurerTag, PageHead, PhotoCredits, useResource, type Resource } from './dashboard-parts'
+import { ageLimits, Async, dataOf, Empty, InsurerTag, PageHead, PhotoCredits, useResource } from './dashboard-parts'
+import { FinderCount, FinderMore, FinderTools, newPlanView, NoPlans, TickedElsewhere, usePlanFinder, type Ticked } from './plan-finder'
 import {
   benefitLevels,
   compareLink,
@@ -27,50 +27,74 @@ import {
 } from './servicing'
 import './servicing.css'
 
+type Plans = Pick<Api, 'followPlans' | 'insurers'>
+
 /** Builds a short list. The link carries it, so going back and sharing both work. */
-export function ComparePicker({ catalogue, chosen = [] }: { catalogue: Catalogue; chosen?: string[] }) {
-  const [ids, setIds] = useState(chosen)
-  if (catalogue.plans.length < 2) return null
-  const full = ids.length >= MOST_COMPARED
+function ComparePicker({ api, chosen }: { api: Plans; chosen: Ticked[] }) {
+  const [view] = useState(() => newPlanView(chosen))
+  const finder = usePlanFinder(api, view)
+  const place = useRef<HTMLParagraphElement>(null)
+  const { plans, ticked, insurers } = finder
+  const full = ticked.length >= MOST_COMPARED
+  const few = !finder.insurer && !finder.sought && plans.soFar !== undefined && plans.soFar.total < 2
   return (
-    <fieldset className="srv-picker">
-      <legend>Compare plans side by side</legend>
-      <p id="srv-picker-hint">
-        Choose 2 or {MOST_COMPARED}.{' '}
-        <span role="status">
-          {ids.length} chosen.{full && ' Remove one to choose another.'}
-        </span>
-      </p>
-      <div>
-        {catalogue.plans.map((plan) => {
-          const checked = ids.includes(plan.id)
-          return (
-            <label key={plan.id}>
-              <input
-                type="checkbox"
-                checked={checked}
-                disabled={full && !checked}
-                aria-describedby="srv-picker-hint"
-                onChange={() => setIds(checked ? ids.filter((id) => id !== plan.id) : [...ids, plan.id])}
-              />
-              <span>
-                {plan.name}
-                <small>{insurerName(plan.insurerCode, catalogue)}</small>
-              </span>
-            </label>
-          )
-        })}
-      </div>
-      {ids.length > 1 && (
-        <a className="dash-button" href={compareLink(ids)}>
-          Compare {count(ids.length, 'plan')}
-        </a>
+    <>
+      {chosen.length < 2 && (
+        <Empty title="Choose at least two plans">
+          {few ? 'There are not enough plans on sale to compare today.' : 'Pick them from the list below.'}
+        </Empty>
       )}
-    </fieldset>
+      {insurers.state === 'error' ? (
+        <Async resource={insurers} what="plans to choose from">{() => null}</Async>
+      ) : !few && (
+        <fieldset className="srv-picker">
+          <legend>Compare plans side by side</legend>
+          <p id="srv-picker-hint">
+            Choose 2 or {MOST_COMPARED}.{' '}
+            <span role="status">
+              {ticked.length} chosen.{full && ' Remove one to choose another.'}
+            </span>
+          </p>
+          <FinderTools finder={finder} />
+          <FinderCount finder={finder} place={place} />
+          <TickedElsewhere finder={finder} place={place} />
+          <NoPlans finder={finder} />
+          <div className="srv-options">
+            {finder.shown.map((plan) => {
+              const checked = ticked.some(({ id }) => id === plan.id)
+              return (
+                <label key={plan.id}>
+                  <input
+                    type="checkbox"
+                    data-plan
+                    checked={checked}
+                    disabled={full && !checked}
+                    aria-describedby="srv-picker-hint"
+                    onChange={() => finder.toggle(plan)}
+                  />
+                  <span>
+                    {plan.name}
+                    <small>{insurerName(plan.insurerCode, finder.catalogue)}</small>
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+          <FinderMore finder={finder} place={place} />
+          {ticked.length > 1 && (
+            <a className="dash-button" href={compareLink(ticked.map(({ id }) => id))}>
+              Compare {ticked.length} plans
+            </a>
+          )}
+        </fieldset>
+      )}
+    </>
   )
 }
 
-export function ComparePage(props: { ids: string[]; catalogue: Resource<Catalogue>; loadPlan: Api['plan'] }) {
+export function ComparePage({ ids, api }: { ids: string[]; api: Plans & Pick<Api, 'plansToCompare'> }) {
+  const named = useResource(`compare:${ids.join()}`, (signal) => api.plansToCompare(ids, signal))
+  const { plans = [], gone = 0 } = dataOf(named) ?? {}
   return (
     <>
       <PageHead
@@ -78,41 +102,18 @@ export function ComparePage(props: { ids: string[]; catalogue: Resource<Catalogu
         text="Benefits and terms side by side. Your price depends on who you cover, so get a quote to see it."
         back={{ href: link('plans'), text: 'All plans' }}
       />
-      <Async resource={props.catalogue} what="plans" rows={6}>
-        {(catalogue) => {
-          const ids = props.ids.filter((id) => catalogue.plans.some((plan) => plan.id === id))
-          const gone = props.ids.length - ids.length
-          return (
-            <>
-              {gone > 0 && <p role="status">{count(gone, 'plan')} from this link {gone === 1 ? 'is' : 'are'} not on sale and not shown.</p>}
-              {ids.length > 1 ? (
-                <Comparison ids={ids} loadPlan={props.loadPlan} />
-              ) : (
-                <Empty title="Choose at least two plans">
-                  {catalogue.plans.length > 1 ? 'Pick them from the list below.' : 'There are not enough plans on sale to compare today.'}
-                </Empty>
-              )}
-              <ComparePicker key={ids.join()} catalogue={catalogue} chosen={ids} />
-            </>
-          )
-        }}
+      {gone > 0 && <p role="status">{count(gone, 'plan')} from this link {gone === 1 ? 'is' : 'are'} not on sale and not shown.</p>}
+      <Async resource={named} what="these plans" rows={8}>
+        {() => plans.length > 1 && (
+          <>
+            <ScopeKey />
+            <CompareTable plans={plans} />
+            <PhotoCredits codes={plans.map((plan) => plan.insurerCode)} />
+          </>
+        )}
       </Async>
+      {named.state === 'ready' && <ComparePicker key={ids.join()} api={api} chosen={plans} />}
     </>
-  )
-}
-
-function Comparison({ ids, loadPlan }: { ids: string[]; loadPlan: Api['plan'] }) {
-  const plans = useResource(`compare:${ids.join()}`, (signal) => Promise.all(ids.map((id) => loadPlan(id, signal))))
-  return (
-    <Async resource={plans} what="these plans" rows={8}>
-      {(data) => (
-        <>
-          <ScopeKey />
-          <CompareTable plans={data} />
-          <PhotoCredits codes={data.map((plan) => plan.insurerCode)} />
-        </>
-      )}
-    </Async>
   )
 }
 

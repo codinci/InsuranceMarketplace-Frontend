@@ -811,6 +811,46 @@
   font-weight: 500;
   cursor: pointer;
 }
+/* Finding a plan */
+.plan-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 380px));
+  align-items: end;
+  gap: 14px 24px;
+}
+.plan-tools > .dash-link {
+  justify-self: start;
+  min-height: 52px;
+}
+.dash .plan-count {
+  margin-bottom: -20px;
+  color: var(--muted);
+}
+.plan-kept li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 20px;
+  max-width: 784px;
+  border-top: 1px solid var(--line);
+}
+.plan-kept ul {
+  margin-top: 8px;
+}
+.plan-kept small {
+  display: block;
+  font-size: 15px;
+  color: var(--muted);
+}
+.plan-kept button {
+  flex-shrink: 0;
+  min-height: 52px;
+}
+.dash-plans h3,
+.dash-insurer,
+.plan-kept span {
+  overflow-wrap: anywhere;
+}
 .dash-chosen {
   position: sticky;
   bottom: 0;

@@ -1,6 +1,6 @@
 /** A fictional gateway that keeps the state of one test. Its records come from the benchmark. No real person is in here. */
 import type { Route } from '@playwright/test'
-import { answer, CUSTOMERS, manyClaims, manyPlans, olderPayments, pageOf, PLANS } from '../benchmark/fixtures.mjs'
+import { answer, CUSTOMERS, INSURERS, manyClaims, manyPlans, MARKET, olderPayments, pageOf, PLANS } from '../benchmark/fixtures.mjs'
 
 export const PASSWORD = 'a-made-up-password'
 export const RESET_TOKEN = 'Ab_-'.repeat(10) + 'xyz'
@@ -39,7 +39,7 @@ export class Gateway {
   down = false
   /** How many older payments the customer has besides the few in the benchmark. */
   older = 0
-  /** How many plans are on sale and how many claims the customer has, in place of the few in the benchmark. */
+  /** How many plans are on sale, from twenty insurers, and how many claims the customer has, in place of the few in the benchmark. */
   plans?: number
   claimCount?: number
   /** Answers to give in place of the usual ones, by method and path. */
@@ -133,9 +133,8 @@ export class Gateway {
         return list([{ id: 'n1', type: 'ClaimApproved', subject: 'Claim approved', body: 'Your claim was approved.', sentAt: '2026-12-01T08:00:00Z' }], url)
       case 'GET /plans':
         return list(this.market, url)
-      case 'GET /insurers/ACACIA/plans':
-      case 'GET /insurers/BAOBAB/plans':
-        return list(this.market.filter((plan) => plan.insurerCode === path.split('/')[2]), url)
+      case 'GET /insurers':
+        return list(this.plans === undefined ? INSURERS : MARKET, url)
       case 'GET /claims':
         return list(this.filed, url)
       case `GET /claims/${DRAFT.id}`:
@@ -163,6 +162,8 @@ export class Gateway {
       case 'GET /payments/mine':
         return list([this.due, ...payments, ...olderPayments(payments, this.older)], url)
     }
+    const insurer = method === 'GET' && /^\/insurers\/(\w+)\/plans$/.exec(path)?.[1]
+    if (insurer && MARKET.some(({ code }) => code === insurer)) return list(this.market.filter((plan) => plan.insurerCode === insurer), url)
     const [code, value] = method === 'GET' ? (answer(method, url, headers, text) as Answer) : [404]
     return code === 404 ? [501] : [code, value]
   }
