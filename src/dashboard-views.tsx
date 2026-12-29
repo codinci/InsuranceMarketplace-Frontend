@@ -694,7 +694,7 @@ const tickedText = (n: number) =>
   n === 1
     ? 'Tick one more plan to compare it with.'
     : n === MOST_COMPARED
-      ? `${n} plans ticked, the most you can compare. Untick one to choose another.`
+      ? `${n} plans ticked, the most you can compare.`
       : `${n} plans ticked. You can add one more.`
 
 export function PlanPage({ plan }: { plan: Resource<PlanDetail> }) {

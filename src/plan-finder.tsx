@@ -1,6 +1,6 @@
 /** Finding a plan among many: the insurer, the search, and a list that is on screen long before all of it has been read. */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { CircleAlert, RotateCw } from 'lucide-react'
+import { ChevronDown, CircleAlert, RotateCw } from 'lucide-react'
 import { count, DashboardError, humanise, insurerName, type Api, type Catalogue, type Insurer, type Plan } from './dashboard-data'
 import { useResource } from './dashboard-parts'
 import type { SoFar } from './paging'
@@ -259,13 +259,16 @@ export function FinderMore({ finder, place }: { finder: Finder; place: RefObject
   )
 }
 
-/** Plans that are ticked and that the list does not show now, so a filter never hides a choice. */
+/** Plans that are ticked and that the list does not show now, so a filter never hides a choice. One line until opened. */
 export function TickedElsewhere({ finder, place }: { finder: Finder; place: RefObject<HTMLElement | null> }) {
   const elsewhere = finder.ticked.filter((plan) => !finder.shown.some(({ id }) => id === plan.id))
   if (!elsewhere.length) return null
   return (
-    <div className="plan-kept" role="group" aria-label="Ticked plans that are not in this list">
-      <p>Also ticked, but not in this list:</p>
+    <details className="plan-kept">
+      <summary>
+        <ChevronDown size={18} aria-hidden="true" />
+        {elsewhere.length === 1 ? '1 ticked plan is' : `${elsewhere.length} ticked plans are`} not in this list
+      </summary>
       <ul>
         {elsewhere.map((plan) => (
           <li key={plan.id}>
@@ -286,7 +289,7 @@ export function TickedElsewhere({ finder, place }: { finder: Finder; place: RefO
           </li>
         ))}
       </ul>
-    </div>
+    </details>
   )
 }
 

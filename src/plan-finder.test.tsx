@@ -147,12 +147,13 @@ describe('the plan list', () => {
     const view = newPlanView()
     const ui = userEvent.setup()
     const first = render(<PlansPage api={api} view={view} />)
-    const kept = () => screen.getByRole('group', { name: 'Ticked plans that are not in this list' }).textContent
+    const kept = () => screen.getByText(/not in this list$/).closest('details')!.textContent
     await ui.selectOptions(await screen.findByRole('combobox', { name: 'Insurer' }), 'Insurer S')
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Compare Plan 499' })).toBeTruthy())
     await ui.click(tick('Plan 499'))
     await ui.selectOptions(screen.getByRole('combobox', { name: 'Insurer' }), 'All insurers')
     await ui.click(tick('Plan 0'))
+    expect(kept()).toContain('1 ticked plan is not in this list')
     expect(kept()).toContain('Plan 499 Insurer S')
     await ui.type(search(), 'dental')
     await waitFor(() => expect(kept()).toContain('Plan 0'))
@@ -162,6 +163,7 @@ describe('the plan list', () => {
     render(<PlansPage api={api} view={view} />)
     expect(((await screen.findByRole('searchbox')) as HTMLInputElement).value).toBe('dental')
     expect(screen.getByRole('link', { name: 'Compare 2 plans' })).toBeTruthy()
+    await ui.click(screen.getByText(/not in this list$/))
     await ui.click(screen.getByRole('button', { name: 'Remove Plan 499' }))
     expect(screen.queryByRole('link', { name: /^Compare/ })).toBeNull()
     expect(document.activeElement?.textContent).toMatch(/matching plans/)

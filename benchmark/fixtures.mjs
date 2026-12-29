@@ -169,6 +169,29 @@ export const manyPlans = (count) => {
   const key = (entry) => `${nameOf[entry.insurerCode]}\n${entry.name}`
   return [...known, ...more].slice(0, count).sort((a, b) => (key(a) < key(b) ? -1 : 1))
 }
+/** The terms of a plan on the list above. Dearer tiers have higher limits, and every other insurer's are shared. */
+export const termsOf = (plan) => {
+  const { name: insurerName } = MARKET.find(({ code }) => code === plan.insurerCode)
+  const rank = 1 + Math.max(0, TIERS.findIndex((tier) => plan.name.endsWith(tier)))
+  const scope = MARKET.findIndex(({ code }) => code === plan.insurerCode) % 2 ? 'SHARED' : 'PER_MEMBER'
+  const of = (code, amount) => {
+    const { limit, ...rest } = benefit(code, amount)
+    return { ...rest, limit: { ...limit, scope } }
+  }
+  return {
+    ...plan, insurerName, ageBasis: 'NEXT_BIRTHDAY',
+    eligibility: {
+      coverTypes: /Individual|Student|Self-employed/.test(plan.name) ? ['INDIVIDUAL'] : ['INDIVIDUAL', 'FAMILY'],
+      principalAge: { min: 18, max: 60 + rank }, spouseAge: { min: 18, max: 60 + rank }, childAge: { min: 0, max: 17, maxIfStudent: 24 }, maxChildren: 3 + rank,
+    },
+    modules: plan.modules.map(({ options, ...module }, i) => ({
+      ...module, options: options.map((code, level) => ({ code, benefits: of(module.code, (i ? 20_000 : 200_000) * rank * (level + 1)) })),
+    })),
+    waitingRules: [{ code: 'GENERAL_ILLNESS', days: 30 }, { code: 'PRE_EXISTING', days: 365 - rank * 30 }],
+    exclusions: ['Cosmetic treatment', 'Experimental treatment'], filingDeadlineDays: 90,
+    cancellation: { noticeDays: 30, refundModel: 'PRO_RATA', noRefundAfterMonths: 6, noRefundIfClaims: true },
+  }
+}
 export const manyClaims = (claims, count) =>
   Array.from({ length: count }, (_, i) => ({
     ...claims[i % claims.length], id: uuid(800_000 + i), claimNumber: `CLM-ACACIA-2026-${String(i).padStart(6, '0')}`,
@@ -223,6 +246,10 @@ export function answer(method, url, headers, body) {
   }
   const plans = who.plans ?? Object.values(PLANS).flat()
   if (path === '/api/v1/plans') return [200, page(plans)]
+  if (area === 'plans') {
+    const plan = plans.find((entry) => entry.id === id)
+    return plan ? [200, termsOf(plan)] : [404, { code: 'PLAN_NOT_FOUND' }]
+  }
   if (area === 'insurers') return [200, page(id ? plans.filter((entry) => entry.insurerCode === id) : (who.insurers ?? INSURERS))]
   if (path === '/api/v1/payments/mine') return [200, page([...who.payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)))]
   if (area === 'payments') return [200, who.payments.filter((entry) => entry.referenceId === searchParams.get('referenceId'))]

@@ -1,6 +1,6 @@
 /** A fictional gateway that keeps the state of one test. Its records come from the benchmark. No real person is in here. */
 import type { Route } from '@playwright/test'
-import { answer, CUSTOMERS, INSURERS, manyClaims, manyPlans, MARKET, olderPayments, pageOf, PLANS } from '../benchmark/fixtures.mjs'
+import { answer, CUSTOMERS, INSURERS, manyClaims, manyPlans, MARKET, olderPayments, pageOf, PLANS, termsOf } from '../benchmark/fixtures.mjs'
 
 export const PASSWORD = 'a-made-up-password'
 export const RESET_TOKEN = 'Ab_-'.repeat(10) + 'xyz'
@@ -164,6 +164,9 @@ export class Gateway {
     }
     const insurer = method === 'GET' && /^\/insurers\/(\w+)\/plans$/.exec(path)?.[1]
     if (insurer && MARKET.some(({ code }) => code === insurer)) return list(this.market.filter((plan) => plan.insurerCode === insurer), url)
+    const plan = method === 'GET' && this.market.find(({ id }) => path === `/plans/${id}`)
+    if (plan) return [200, termsOf(plan)]
+    if (/^\/plans\/[0-9a-f-]{36}$/.test(path)) return [404, { code: 'PLAN_NOT_FOUND' }]
     const [code, value] = method === 'GET' ? (answer(method, url, headers, text) as Answer) : [404]
     return code === 404 ? [501] : [code, value]
   }

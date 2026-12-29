@@ -814,17 +814,33 @@
 /* Finding a plan */
 .plan-tools {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 380px));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 350px));
   align-items: end;
   gap: 14px 24px;
 }
 .plan-tools > .dash-link {
   justify-self: start;
-  min-height: 52px;
+  min-height: 44px;
+  margin-bottom: 4px;
 }
 .dash .plan-count {
-  margin-bottom: -20px;
+  margin-bottom: -16px;
   color: var(--muted);
+}
+.plan-kept summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--leaf);
+  cursor: pointer;
+}
+.plan-kept[open] > summary svg {
+  transform: rotate(180deg);
+}
+.plan-kept summary::-webkit-details-marker {
+  display: none;
 }
 .plan-kept li {
   display: flex;
@@ -834,11 +850,12 @@
   max-width: 784px;
   border-top: 1px solid var(--line);
 }
-.plan-kept ul {
-  margin-top: 8px;
+.plan-kept li > span {
+  padding: 10px 0;
 }
-.plan-kept small {
+.dash .plan-kept small {
   display: block;
+  margin: 2px 0 0;
   font-size: 15px;
   color: var(--muted);
 }
