@@ -1,7 +1,8 @@
 /** Automatic WCAG A and AA checks, and no sideways scrolling, on a wide and a narrow screen. Not a conformance claim. */
 import { AxeBuilder } from '@axe-core/playwright'
 import { type Page } from '@playwright/test'
-import { ENTRY, expect, signIn, test } from './fixtures'
+import { ENTRY, expect, signIn, tabTo, test } from './fixtures'
+import { manyPlans } from '../benchmark/fixtures.mjs'
 import { CLAIM, POLICY, RESET_TOKEN, UNPAID } from './gateway'
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
@@ -67,6 +68,33 @@ for (const width of [1280, 320]) {
       }
     })
 
+    test('plans of twenty insurers', async ({ page, gateway }) => {
+      gateway.plans = 500
+      await signIn(page, 'customer', '/#/plans')
+      const count = page.locator('.plan-count p').first()
+      await expect(count).toHaveText('Showing 50 of 500 plans.')
+      await scan(page, 'the first plans')
+      const [first, second] = [0, 1].map((n) => page.getByRole('checkbox').nth(n))
+      await first!.check()
+      await second!.check()
+      await page.getByRole('combobox', { name: 'Insurer' }).selectOption('GREAT_PLAINS')
+      await page.getByText('2 ticked plans are not in this list').click()
+      await scan(page, 'filtered, with plans ticked elsewhere')
+      await page.getByRole('searchbox').fill('no such cover')
+      await expect(page.getByText('No plans match “no such cover”')).toBeVisible()
+      await scan(page, 'nothing found')
+      gateway.down = true
+      await page.getByRole('combobox', { name: 'Insurer' }).selectOption('')
+      await expect(page.getByRole('alert')).toBeVisible()
+      await scan(page, 'the rest did not load')
+      gateway.down = false
+      const names = manyPlans(500).sort((a, b) => b.name.length - a.name.length).slice(0, 3)
+      await page.goto(`/#/plans/compare/${names.map(({ id }) => id).join()}`)
+      await expect(page.getByRole('region', { name: 'Plan comparison' })).toBeVisible()
+      await expect(count).toHaveText('Showing 50 of 500 plans.')
+      await scan(page, 'comparing the longest names')
+    })
+
     test('answers that are not saved', async ({ page }) => {
       await signIn(page, 'customer', `/#/policies/${POLICY.id}/claim`)
       await page.getByLabel('Describe what happened').fill('Made up')
@@ -100,14 +128,6 @@ for (const width of [1280, 320]) {
 }
 
 test('a policy can be reached and signed out of with the keyboard alone', async ({ page }) => {
-  const tabTo = async (name: string | RegExp, role: 'link' | 'button') => {
-    const target = page.getByRole(role, { name }).first()
-    for (let i = 0; i < 40; i++) {
-      if (await target.evaluate((element) => element === document.activeElement)) return
-      await page.keyboard.press('Tab')
-    }
-    throw new Error(`Tab never reached ${name}`)
-  }
   await page.goto('/')
   await page.getByLabel('Email address').focus()
   await page.keyboard.type('acacia@example.com')
@@ -115,11 +135,11 @@ test('a policy can be reached and signed out of with the keyboard alone', async 
   await page.keyboard.type('a-made-up-password')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
-  await tabTo('Policies', 'link')
+  await tabTo(page, 'link', 'Policies')
   await page.keyboard.press('Enter')
   await heading(page, 'Policies')
   await expect(page.getByRole('heading', { name: 'Policies', level: 1 })).toBeFocused()
-  await tabTo('Sign out', 'button')
+  await tabTo(page, 'button', 'Sign out')
   await page.keyboard.press('Enter')
   await heading(page, 'Sign in')
 })

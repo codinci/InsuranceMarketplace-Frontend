@@ -24,7 +24,13 @@ export default defineConfig({
     { name: 'chromium', testIgnore: 'demo.spec.ts', use: { ...devices['Desktop Chrome'], viewport } },
     // Browsers differ in how they report code that did not load, how the Tab key moves and how history works, so these are
     // checked in a second one.
-    { name: 'firefox', testMatch: ['recovery.spec.ts', 'navigation.spec.ts', 'unsaved.spec.ts'], use: { ...devices['Desktop Firefox'], viewport } },
+    { name: 'firefox', testMatch: ['recovery.spec.ts', 'navigation.spec.ts', 'unsaved.spec.ts', 'catalogue.spec.ts'], use: { ...devices['Desktop Firefox'], viewport } },
+    // Safari's engine, with Safari's defaults: the Tab key passes links by, and Option and Tab reaches them.
+    {
+      name: 'webkit',
+      testMatch: ['recovery.spec.ts', 'navigation.spec.ts', 'unsaved.spec.ts', 'accessibility.spec.ts', 'catalogue.spec.ts'],
+      use: { ...devices['Desktop Safari'], viewport },
+    },
     // The demo has its own server and gateway, in front of the same build.
     {
       name: 'demo',

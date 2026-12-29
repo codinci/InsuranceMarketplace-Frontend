@@ -177,6 +177,8 @@ function Arrive({ hash, main }: Place) {
   useEffect(() => {
     // Both need the page laid out. In the next frame that happens once, and not again for each record that is here.
     const frame = requestAnimationFrame(() => {
+      // On a slow phone someone can be in a field before this frame comes, and would lose the letters they typed.
+      if (main.current?.querySelector('input:focus, select:focus, textarea:focus')) return
       window.scrollTo(0, 0)
       main.current?.querySelector('h1')?.focus({ preventScroll: true })
     })

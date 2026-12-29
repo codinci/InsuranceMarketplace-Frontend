@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import type { Page } from '@playwright/test'
+import { manyPlans } from '../benchmark/fixtures.mjs'
 import { expect, fillSignIn, test } from './fixtures'
 import { ADJUSTER, CLAIM, CUSTOMER, DRAFT, POLICY } from './gateway'
 
@@ -146,8 +147,11 @@ test('a customer with 500 plans, 500 claims and 250 payments', async ({ page, ga
   await expect(page.locator('main .dash-list a')).toHaveCount(200)
   await use.take('long lists: more payments')
   await click(page, 'nav a[href="#/plans"]')
-  await expect(page.locator('.dash-plans > li')).toHaveCount(500)
+  await expect(page.locator('.dash-plans > li')).toHaveCount(50)
   await use.take('long lists: plans, next')
+  await page.getByRole('searchbox').fill(manyPlans(500).at(-1)!.name)
+  await expect(page.locator('.plan-count p').first()).toHaveText('1 matching plan.')
+  await use.take('long lists: a search of every plan')
 })
 
 test('an adjuster’s queue and a claim', async ({ page }) => {

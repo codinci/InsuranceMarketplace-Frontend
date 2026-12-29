@@ -1,6 +1,6 @@
 /** What happens to answers that are not saved: by a link, with Back, on a reload and when the session ends. */
 import type { Page } from '@playwright/test'
-import { expect, fillSignIn, signIn, test } from './fixtures'
+import { expect, fillSignIn, isWebKit, signIn, test } from './fixtures'
 import { ADJUSTER, CLAIM, DRAFT, POLICY } from './gateway'
 
 const ID_NUMBER = 'MADEUP12345'
@@ -145,7 +145,8 @@ test('discarding a changed draft asks first and leaves the saved one alone', asy
   await editDraft(page)
   const discard = page.getByRole('link', { name: 'Discard changes' })
   const asked = page.getByRole('dialog', { name: 'Discard your answers?' })
-  await discard.click()
+  // A click in Safari leaves the focus where it was, so there is nothing to give back. With a key there is.
+  await (isWebKit(page) ? discard.press('Enter') : discard.click())
   await asked.getByRole('button', { name: 'Keep them' }).click()
   await expect(page.getByLabel('Describe what happened')).toHaveValue(ILLNESS)
   await expect(discard).toBeFocused()

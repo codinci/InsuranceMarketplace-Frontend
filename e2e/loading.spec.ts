@@ -32,8 +32,9 @@ for (const size of [1, 100, 500]) {
     await expect(page.locator('main .dash-list a')).toHaveCount(size)
     expect(since(gateway)).toEqual(pages('/claims', size, 1))
     await menu(page, 'Plans').click()
-    await expect(page.locator('.dash-plans > li')).toHaveCount(size)
-    expect(since(gateway)).toEqual(pages('/plans', size))
+    // Rows for one screen after another, from one page of the market however long it is.
+    await expect(page.locator('.dash-plans > li')).toHaveCount(Math.min(size, 50))
+    expect(since(gateway)).toEqual(['/plans?page=0'])
 
     // Everything is here by now.
     for (const name of ['Overview', 'Policies', 'Claims', 'Plans', 'Overview']) await menu(page, name).click()

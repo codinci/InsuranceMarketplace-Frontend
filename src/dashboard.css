@@ -1362,6 +1362,12 @@
     font-weight: 650;
   }
 }
+@media (max-width: 600px) {
+  /* The words and the button of that bar are below each other here. */
+  :root:has(.dash-chosen) {
+    scroll-padding-bottom: calc(220px + env(safe-area-inset-bottom));
+  }
+}
 @media (max-width: 720px) {
   .dash-columns {
     grid-template-columns: minmax(0, 1fr);

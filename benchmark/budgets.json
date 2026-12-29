@@ -1,7 +1,7 @@
 {
   "sign-in": {
     "bytes": {
-      "html": 7230,
+      "html": 7232,
       "js": 20674,
       "css": 0,
       "font": 12680,
@@ -14,8 +14,8 @@
   "overview, after sign-in": {
     "bytes": {
       "html": 0,
-      "js": 22929,
-      "css": 6306,
+      "js": 25758,
+      "css": 6470,
       "font": 0,
       "image": 0,
       "api": 12310
@@ -50,7 +50,7 @@
   "a claim, next": {
     "bytes": {
       "html": 0,
-      "js": 17741,
+      "js": 17738,
       "css": 0,
       "font": 0,
       "image": 0,
@@ -85,7 +85,7 @@
   },
   "overview, reload": {
     "bytes": {
-      "html": 7230,
+      "html": 7232,
       "js": 0,
       "css": 0,
       "font": 0,
@@ -97,12 +97,12 @@
   },
   "long lists: overview, with sign-in": {
     "bytes": {
-      "html": 7230,
-      "js": 43603,
-      "css": 6306,
+      "html": 7232,
+      "js": 46432,
+      "css": 6470,
       "font": 12680,
       "image": 11350,
-      "api": 118610
+      "api": 145740
     },
     "files": 9,
     "api": 9
@@ -138,16 +138,28 @@
       "css": 0,
       "font": 0,
       "image": 4922,
-      "api": 221868
+      "api": 49928
     },
     "files": 2,
-    "api": 5
+    "api": 1
+  },
+  "long lists: a search of every plan": {
+    "bytes": {
+      "html": 0,
+      "js": 0,
+      "css": 0,
+      "font": 0,
+      "image": 0,
+      "api": 200914
+    },
+    "files": 0,
+    "api": 4
   },
   "staff: queue, with sign-in": {
     "bytes": {
-      "html": 7230,
-      "js": 64658,
-      "css": 7272,
+      "html": 7232,
+      "js": 67486,
+      "css": 7436,
       "font": 12680,
       "image": 11350,
       "api": 1723

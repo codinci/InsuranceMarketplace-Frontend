@@ -34,7 +34,7 @@ jobs:
       - name: Production build
         run: npm run build
       - name: Install browsers
-        run: npx playwright install --with-deps chromium firefox
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Browser tests against the build
         run: npm run test:browser
       # Only what e2e/fixtures.ts wrote. Playwright's own output can hold what was typed into a form.
