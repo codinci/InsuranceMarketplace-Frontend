@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Bell, FileHeart, House, LayoutGrid, LogOut, RotateCw, ShieldCheck, UserRound, Wallet } from 'lucide-react'
 import { authFetch, type User } from './auth'
 import { Brand } from './brand'
@@ -18,6 +18,7 @@ import type { ClaimMemory } from './claims'
 import type { Memory } from './journey'
 import { page, PageBoundary } from './page-loader'
 import { cancelPolicy, parseCompare } from './servicing'
+import { customerTitle, showWhole, SkipLink, useHash, useTitle } from './workspace'
 import './dashboard.css'
 import './claims.css'
 import './inbox.css'
@@ -68,11 +69,6 @@ const NAV = [
   { section: 'plans', text: 'Plans', Icon: LayoutGrid },
 ] as const
 
-function onHashChange(notify: () => void) {
-  window.addEventListener('hashchange', notify)
-  return () => window.removeEventListener('hashchange', notify)
-}
-
 export default function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [api] = useState(() => createApi(authFetch))
   const [version, setVersion] = useState(0)
@@ -80,8 +76,9 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
   const [memory] = useState<Memory>(() => ({ drafts: new Map(), names: new Map() }))
   const [claimMemory] = useState<ClaimMemory>(() => new Map())
   const main = useRef<HTMLElement>(null)
-  const hash = useSyncExternalStore(onHashChange, () => window.location.hash, () => '')
+  const hash = useHash()
   const route = parseRoute(hash)
+  useTitle(customerTitle(route), hash)
   // A message may be about a policy, payment or claim that has changed since it was read. Plans and the profile have not.
   useEffect(() => {
     if (route.section !== 'inbox') return
@@ -101,6 +98,7 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
 
   return (
     <div className="dash" onPointerDown={prepare} onMouseOver={prepare} onFocus={prepare}>
+      <SkipLink hash={hash} main={main} />
       <header className="dash-top">
         <a className="dash-brand" href={link('overview')} aria-label="Miale, overview">
           <Brand />
@@ -133,7 +131,7 @@ export default function Dashboard({ user, onLogout }: { user: User; onLogout: ()
           </button>
         </div>
       </header>
-      <main className="dash-main" ref={main}>
+      <main className="dash-main" ref={main} onFocus={showWhole}>
         <PageBoundary place={hash}>
           {route.section === 'inbox' ? (
             <Opened hash={hash} main={main}>

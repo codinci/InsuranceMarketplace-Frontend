@@ -33,7 +33,10 @@
         let mark
         try { mark = localStorage.getItem('miale.session') } catch {}
         const page = document.documentElement
-        if (/^#\/reset-password/.test(location.hash) || (mark && mark !== 'ending')) page.className = 'elsewhere'
+        if (/^#\/reset-password/.test(location.hash) || (mark && mark !== 'ending')) {
+          page.className = 'elsewhere'
+          document.title = 'Opening | Miale'
+        }
 
         const part = (id) => document.getElementById(id)
         let early

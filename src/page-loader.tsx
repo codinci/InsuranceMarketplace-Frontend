@@ -30,6 +30,9 @@ export class PageBoundary extends Component<{ place: string; children: ReactNode
   static getDerivedStateFromError() {
     return { failed: true }
   }
+  componentDidCatch() {
+    document.title = 'Page did not load | Miale'
+  }
   componentDidUpdate(before: { place: string }) {
     if (this.state.failed && before.place !== this.props.place) this.setState({ failed: false })
   }

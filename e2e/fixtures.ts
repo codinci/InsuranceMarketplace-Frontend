@@ -82,6 +82,35 @@ export const redact = (text: string) =>
     .reduce((rest, secret) => rest.replaceAll(secret, '[redacted]'), text)
     .replace(/[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}/g, '[token]')
 
+/** Goes through the page with Tab and back, and expects to see each thing that gets the focus. */
+export async function expectFocusInView(page: Page) {
+  const stops = await page.locator('main :is(a[href], button, input, textarea, select, summary, [tabindex="0"])').count()
+  expect(stops).toBeGreaterThan(1)
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let i = 0; i < stops + 2; i++) {
+      await page.keyboard.press(key)
+      const covered = await page.evaluate(async () => {
+        // Firefox glides to what has the focus, so wait until the page stands still.
+        for (let before = NaN, still = 0; still < 3; before = scrollY) {
+          await new Promise(requestAnimationFrame)
+          still = scrollY === before ? still + 1 : 0
+        }
+        const focused = document.activeElement!
+        if (!focused.closest('main')) return ''
+        const { left, right, top, bottom } = focused.getBoundingClientRect()
+        // Something as tall as the screen only has to show a part.
+        if (bottom - top > innerHeight / 2) return bottom > 40 && top < innerHeight - 40 ? '' : focused.tagName
+        const seen = (y: number) => {
+          const there = document.elementFromPoint((left + right) / 2, y)
+          return !!there && (focused.contains(there) || there.contains(focused))
+        }
+        return seen(top + 2) && seen(bottom - 2) ? '' : `${focused.tagName} ${focused.textContent?.slice(0, 40)} at ${Math.round(top)}–${Math.round(bottom)}`
+      })
+      expect.soft(covered, `${key}, stop ${i + 1}`).toBe('')
+    }
+  }
+}
+
 export async function fillSignIn(page: Page, email = CUSTOMER, password = PASSWORD) {
   await page.getByLabel('Email address').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)

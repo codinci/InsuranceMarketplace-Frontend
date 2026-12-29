@@ -39,6 +39,8 @@ export function PayPage(props: {
   const [decline, setDecline] = useState(false)
   const [busy, setBusy] = useState<'pay' | 'check'>()
   const [checks, setChecks] = useState(0)
+  const [answers, setAnswers] = useState(0)
+  const outcome = useRef<HTMLDivElement>(null)
   const working = useRef(false)
   const mounted = useRef(true)
 
@@ -97,9 +99,17 @@ export function PayPage(props: {
       await work()
     } finally {
       working.current = false
-      if (mounted.current) setBusy(undefined)
+      if (mounted.current) {
+        setBusy(undefined)
+        setAnswers((n) => n + 1)
+      }
     }
   }
+
+  // The button that was pressed is disabled meanwhile, and may be gone, which leaves the keyboard without a place.
+  useEffect(() => {
+    if (answers && [document.body, null].includes(document.activeElement as HTMLElement | null)) outcome.current?.focus()
+  }, [answers])
 
   const check = () =>
     run('check', async () => {
@@ -167,7 +177,7 @@ export function PayPage(props: {
                 onPage
               />
               <section className="dash-pay">
-                <div role="status">
+                <div role="status" ref={outcome} tabIndex={-1}>
                   <Outcome {...{ policy, payment, day, declined, unresolved }} stalled={checks >= CHECKS} name={planName(policy, catalogue)} />
                 </div>
                 <Facts
