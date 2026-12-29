@@ -12,6 +12,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:browser": "playwright test",
+    "demo": "node demo/start.mjs",
+    "demo:pictures": "node demo/pictures.mjs",
     "check": "npm test && npm run build && npm run test:browser"
   },
   "dependencies": {

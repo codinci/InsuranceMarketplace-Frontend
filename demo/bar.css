@@ -1,0 +1,44 @@
+/* Colours and spacing follow BRAND.md. */
+#demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  padding: 8px max(40px, calc(50vw - 568px));
+  background: #fae6c3;
+  color: #6b430a;
+  font-size: 15px;
+}
+/* The same edges as the app's own top bar. */
+@media (max-width: 1000px) {
+  #demo-bar {
+    padding-inline: 24px;
+  }
+}
+@media (max-width: 720px) {
+  #demo-bar {
+    padding-inline: 18px;
+  }
+}
+#demo-bar p {
+  margin: 0;
+  color: inherit;
+}
+#demo-bar a,
+#demo-bar button {
+  min-height: 24px;
+  color: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#demo-bar a {
+  display: inline-block;
+}
+#demo-bar button[hidden] {
+  display: none;
+}
+#demo-bar :focus-visible {
+  outline: 3px solid #19634f;
+  outline-offset: 2px;
+}
