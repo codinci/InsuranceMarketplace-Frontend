@@ -78,6 +78,7 @@ export function SkipLink({ hash, main }: { hash: string; main: RefObject<HTMLEle
   return (
     <a
       className="dash-skip"
+      tabIndex={0}
       href={hash || '#/'}
       onClick={(event) => {
         const target = main.current

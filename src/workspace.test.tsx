@@ -80,7 +80,10 @@ it('names an admin’s pages in the tab, and passes their menu without changing 
     expect(document.title).toBe(`${title} | Miale`)
   }
   const { href } = window.location
-  await userEvent.click(screen.getByRole('link', { name: 'Skip to main content' }))
+  const skip = screen.getByRole('link', { name: 'Skip to main content' })
+  // WebKit can skip ordinary anchors when tabbing with its default keyboard settings.
+  expect(skip.getAttribute('tabindex')).toBe('0')
+  await userEvent.click(skip)
   expect(document.activeElement).toBe(screen.getByRole('main'))
   expect(window.location.href).toBe(href)
 })
